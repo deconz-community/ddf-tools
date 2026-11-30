@@ -10,7 +10,7 @@
       "@deconz-community/ddf-validator": ["../../packages/validator/index.ts"],
       "@deconz-community/rest-client": ["../../packages/rest-client/index.ts"],
       "@deconz-community/store-api-client": ["../../packages/store-api-client/index.ts"],
-      "~/*": ["./src/*"],
+      "~/*": ["./src/*"]
     },
     "resolveJsonModule": true,
     "types": [

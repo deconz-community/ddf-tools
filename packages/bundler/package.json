@@ -41,11 +41,6 @@
     "./dist/index.d.ts"
   ],
   "type": "module",
-  "scripts": {
-    "build": "vp build",
-    "pack": "vp pack",
-    "dev": "vp build --watch"
-  },
   "main": "./dist/ddf-bundler.cjs",
   "module": "./dist/ddf-bundler.mjs",
   "types": "./dist/index.d.ts",
@@ -55,6 +50,11 @@
       "import": "./dist/ddf-bundler.mjs",
       "require": "./dist/ddf-bundler.cjs"
     }
+  },
+  "scripts": {
+    "build": "vp build",
+    "pack": "vp pack",
+    "dev": "vp build --watch"
   },
   "dependencies": {
     "@noble/curves": "^2.4.0",
