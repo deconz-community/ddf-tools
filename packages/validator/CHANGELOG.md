@@ -1,5 +1,11 @@
 # @deconz-community/ddf-validator
 
+## 2.38.1
+
+### Patch Changes
+
+- 57ce434: Limit `zcl:cluster` `cl` arrays to 4 cluster IDs, matching the deconz-rest-plugin limit
+
 ## 2.38.0
 
 ### Minor Changes
