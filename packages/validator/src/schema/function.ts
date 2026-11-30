@@ -84,8 +84,8 @@ export function parseFunction(generics: GenericsData) {
             ),
           cl: cf
             .hexa(4)
-            .or(z.array(cf.hexa(4)).min(1))
-            .describe("Cluster ID or array of cluster IDs."),
+            .or(z.array(cf.hexa(4)).min(1).max(4))
+            .describe("Cluster ID or array of up to 4 cluster IDs."),
         }),
       z.strictObject({
         fn: z
