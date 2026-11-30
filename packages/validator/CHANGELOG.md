@@ -1,5 +1,11 @@
 # @deconz-community/ddf-validator
 
+## 2.38.0
+
+### Minor Changes
+
+- 27eafaa: Support the `zcl:cluster` parse function (`cl` accepts a single cluster ID or an array, with optional `ep` and `eval` or `script`)
+
 ## 2.37.0
 
 ### Minor Changes
