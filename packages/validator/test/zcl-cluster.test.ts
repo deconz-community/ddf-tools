@@ -42,6 +42,7 @@ describe("zcl:cluster parse function", () => {
   it.each([
     { fn: "zcl:cluster", cl: "0x0006", script: "handler.js" },
     { fn: "zcl:cluster", cl: ["0x0006", "0xFC11"], ep: 1, script: "handler.js" },
+    { fn: "zcl:cluster", cl: ["0x0006", "0x0008", "0x0300", "0xFC11"], script: "handler.js" },
     { fn: "zcl:cluster", cl: "0x0006", eval: "Item.val = 1" },
   ])("accepts %j", (parse) => {
     expect(validator.validate(withParse(parse))).toBeDefined();
@@ -52,6 +53,11 @@ describe("zcl:cluster parse function", () => {
     { fn: "zcl:cluster", cl: "0x0006", mf: "0x1234", script: "handler.js" },
     { fn: "zcl:cluster", cl: "0x0006", cmd: "0x0a", script: "handler.js" },
     { fn: "zcl:cluster", cl: [], script: "handler.js" },
+    {
+      fn: "zcl:cluster",
+      cl: ["0x0006", "0x0008", "0x0300", "0xFC11", "0x0001"],
+      script: "handler.js",
+    },
     { fn: "zcl:cluster", script: "handler.js" },
     { fn: "zcl:cluster", cl: "0x0006" },
     { fn: "zcl:cluster", cl: "0x0006", eval: "Item.val = 1", script: "handler.js" },
