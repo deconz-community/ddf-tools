@@ -257,7 +257,15 @@ function validateScriptEvalFunctions(data: DDF, ctx: z.RefinementCtx, _generics:
       functions.forEach((func) => {
         const data = item[func];
         if (data === undefined) return;
-        if (!(data.fn === undefined || data.fn === "zcl:attr" || data.fn === "zcl:cmd")) return;
+        if (
+          !(
+            data.fn === undefined ||
+            data.fn === "zcl:attr" ||
+            data.fn === "zcl:cmd" ||
+            data.fn === "zcl:cluster"
+          )
+        )
+          return;
 
         if (data.eval === undefined && data.script === undefined) {
           ctx.addIssue({

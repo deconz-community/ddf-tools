@@ -70,6 +70,23 @@ export function parseFunction(generics: GenericsData) {
           .literal("zcl:cmd")
           .describe("Generic function to parse ZCL values from read/report commands."),
       }),
+      zclCommon.parse
+        .pick({
+          ep: true,
+          eval: true,
+          script: true,
+        })
+        .extend({
+          fn: z
+            .literal("zcl:cluster")
+            .describe(
+              "Generic function that filters ZCL frames by cluster ID only and passes them to a Javascript handler.",
+            ),
+          cl: cf
+            .hexa(4)
+            .or(z.array(cf.hexa(4)).min(1))
+            .describe("Cluster ID or array of cluster IDs."),
+        }),
       z.strictObject({
         fn: z
           .literal("ias:zonestatus")
