@@ -242,6 +242,70 @@ declare global {
    */
   const ClusterId: number | undefined
 
+  /**
+   * Command ID used in {@link button_event} to match a profile wide Report Attributes command.
+   * Equal to \`0x100 | 0x0A\`.
+   *
+   * @see {@link https://github.com/dresden-elektronik/deconz-rest-plugin/blob/master/device_js/device_js_duktape.cpp} - Function DJS_InitDuktape
+   */
+  const ZCL_REPORT: 0x10A
+
+  /**
+   * Button event handler for {@link button_event}.
+   * Arrow functions are not supported by DuktapeJS, use \`function () { ... }\`.
+   *
+   * @returns The value to set on {@link Item}, or undefined to skip this entry and continue matching.
+   */
+  type ButtonEventHandler = () => number | undefined
+
+  /**
+   * One {@link button_event} entry: \`[clusterId, commandId | commandIds[], button | function]\`.
+   *
+   * A plain command ID matches only cluster specific commands. Profile wide commands are
+   * selected with bit 8 set (\`0x100 | commandId\`), for example {@link ZCL_REPORT}.
+   */
+  type ButtonEventEntry = [
+    clusterId: number,
+    commandId: number | number[],
+    button: number | ButtonEventHandler,
+  ]
+
+  /**
+   * Declarative button event handling, similar to button_maps.json.
+   * Usually used with the \`zcl:cluster\` parse function.
+   *
+   * Matches {@link ClusterId} and the command ID of {@link ZclFrame} against each entry, in order.
+   * On the first match that gives a value, sets {@link Item}.val to it and stops.
+   *
+   * @example
+   * Ikea on/off switch
+   * \`\`\`
+   * button_event([
+   *   [6, 1, 1002],
+   *   [6, 0, 2002],
+   *   [8, 5, 1001],
+   *   [8, 7, function () { return (Item.val === 1001 ? 1003 : 2003); }],
+   *   [8, 1, 2001]
+   * ])
+   * \`\`\`
+   *
+   * @example
+   * Sonoff ZBMINIR2 toggle command and attribute 0x0028 report
+   * \`\`\`
+   * button_event([
+   *   [0x0006, 0x02, 1002],
+   *   [0xFC11, ZCL_REPORT, function () {
+   *     if (ZclFrame.at(0) !== 0x28 || ZclFrame.at(1) !== 0x00) return;
+   *     return {2: 1004, 3: 1001, 4: 1002, 5: 2002}[ZclFrame.at(3)];
+   *   }]
+   * ])
+   * \`\`\`
+   *
+   * @see {@link https://github.com/dresden-elektronik/deconz-rest-plugin/pull/8631} - PR that added this function
+   * @see {@link https://github.com/dresden-elektronik/deconz-rest-plugin/blob/master/device_js/device_js_duktape.cpp} - Function DJS_InitDuktape
+   */
+  function button_event(list: ButtonEventEntry[]): void
+
 }
 
 // Polyfills added by the plugin
