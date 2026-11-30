@@ -80,10 +80,7 @@ const outputDirectory = "./dist";
 if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory, { recursive: true });
 
 // Write json schema
-fs.writeFileSync(
-  `${outputDirectory}/ddf-schema.json`,
-  JSON.stringify(schemaJSON),
-);
+fs.writeFileSync(`${outputDirectory}/ddf-schema.json`, JSON.stringify(schemaJSON));
 
 const ddfType = await compile(schemaJSON, "DDF", {
   bannerComment: "",

@@ -52,19 +52,19 @@ keys), `data/` (database and avatars, mounted at `/data`) and `backups/`. By def
 only listens on `127.0.0.1:3000`, meant to sit behind a reverse proxy; pass `--bind 0.0.0.0` and
 `--port <n>` to change it.
 
-| Command                           | Description                                                                       |
-| --------------------------------- | --------------------------------------------------------------------------------- |
-| `install [options]`               | Builds the image from git, creates and starts the container                       |
-| `update [--force]`                | Rebuilds from the latest commit (backup first), recreates; no-op if up to date    |
-| `start`, `stop`, `restart`        | Controls the container                                                            |
-| `status`, `logs [-f]`             | State/health/version/update availability, container logs                          |
-| `recreate`, `config`              | Applies `store.env`/port changes (`config` opens `$EDITOR` first); data is kept   |
-| `backup`                          | Cold backup (`.tar.gz` of database and avatars); the service is down a few seconds |
-| `restore [file] [--yes]`          | Restores a backup after saving the current data as `pre_restore_*.tar.gz`         |
-| `cli <command>`                   | Runs the [operations CLI](#operations-cli) in the container                       |
-| `migrate <directus.db>`           | One-shot Directus import (see [below](#directus-data-migration))                  |
-| `uninstall [--purge]`             | Removes container and image; `--purge` also deletes data, backups and settings    |
-| `self-update`                     | Downloads the latest version of the script                                        |
+| Command                    | Description                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `install [options]`        | Builds the image from git, creates and starts the container                        |
+| `update [--force]`         | Rebuilds from the latest commit (backup first), recreates; no-op if up to date     |
+| `start`, `stop`, `restart` | Controls the container                                                             |
+| `status`, `logs [-f]`      | State/health/version/update availability, container logs                           |
+| `recreate`, `config`       | Applies `store.env`/port changes (`config` opens `$EDITOR` first); data is kept    |
+| `backup`                   | Cold backup (`.tar.gz` of database and avatars); the service is down a few seconds |
+| `restore [file] [--yes]`   | Restores a backup after saving the current data as `pre_restore_*.tar.gz`          |
+| `cli <command>`            | Runs the [operations CLI](#operations-cli) in the container                        |
+| `migrate <directus.db>`    | One-shot Directus import (see [below](#directus-data-migration))                   |
+| `uninstall [--purge]`      | Removes container and image; `--purge` also deletes data, backups and settings     |
+| `self-update`              | Downloads the latest version of the script                                         |
 
 Schedule backups with cron, e.g. `0 4 * * * /srv/ddf-store/ddf-store.sh backup` (set
 `BACKUP_KEEP` in `ddf-store.conf` to rotate them). The embedded Dockerfile must be kept in sync

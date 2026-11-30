@@ -42,7 +42,10 @@ async function upload() {
 
     const result = await store.uploadBundles(
       // Upload the (possibly edited) bundles, not the original files.
-      files.value.map((file, index) => ({ name: file.name, content: encode(bundles.value[index]!) })),
+      files.value.map((file, index) => ({
+        name: file.name,
+        content: encode(bundles.value[index]!),
+      })),
       defaultState.value,
     );
     if (!result) throw new Error("The store API is unavailable.");

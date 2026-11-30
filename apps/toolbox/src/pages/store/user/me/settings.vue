@@ -143,11 +143,7 @@ async function save() {
     <v-card-text>
       <div class="d-flex mb-5">
         <div class="mr-4 d-flex flex-column align-center">
-          <user-avatar
-            :user-id="store.profile?.id"
-            :version="avatarVersion"
-            :size="125"
-          />
+          <user-avatar :user-id="store.profile?.id" :version="avatarVersion" :size="125" />
           <input
             ref="avatarInput"
             type="file"
@@ -155,21 +151,10 @@ async function save() {
             hidden
             @change="uploadAvatar"
           />
-          <v-btn
-            size="small"
-            variant="outlined"
-            class="mt-2"
-            @click="avatarInput?.click()"
-          >
+          <v-btn size="small" variant="outlined" class="mt-2" @click="avatarInput?.click()">
             Change
           </v-btn>
-          <v-btn
-            size="small"
-            variant="text"
-            @click="removeAvatar"
-          >
-            Remove
-          </v-btn>
+          <v-btn size="small" variant="text" @click="removeAvatar"> Remove </v-btn>
         </div>
         <v-card class="ma-2 flex-grow-1">
           <v-card-title>

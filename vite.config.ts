@@ -9,7 +9,13 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: {},
+  fmt: {
+    ignorePatterns: [
+      "lib/deconz-rest-plugin/**",
+      "apps/toolbox/src/auto-imports.d.ts",
+      "apps/toolbox/src/components.d.ts",
+    ],
+  },
   lint: {
     plugins: ["oxc", "typescript", "unicorn", "import"],
     jsPlugins: [

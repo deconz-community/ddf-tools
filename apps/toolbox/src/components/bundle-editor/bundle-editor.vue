@@ -134,9 +134,7 @@ watch([bundle, dirty, signatureList], emitStatus, { immediate: true, deep: true 
       </v-tab>
       <v-tab value="signatures">
         <v-icon size="x-large" icon="mdi-file" start />
-        {{
-          `${signatureList.length} ${signatureList.length > 1 ? "Signatures" : "Signature"}`
-        }}
+        {{ `${signatureList.length} ${signatureList.length > 1 ? "Signatures" : "Signature"}` }}
       </v-tab>
 
       <v-spacer />

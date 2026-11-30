@@ -162,8 +162,11 @@ if (import.meta.env.VITE_DEBUG === "true") {
 </script>
 
 <template>
-  <v-text-field v-if="canUseStore === false || storeKey === undefined" v-model="privateKeyHex"
-    label="Custom private key">
+  <v-text-field
+    v-if="canUseStore === false || storeKey === undefined"
+    v-model="privateKeyHex"
+    label="Custom private key"
+  >
     <template #prepend>
       <v-tooltip location="bottom">
         <template #activator="{ props: localProps }">
@@ -187,8 +190,12 @@ if (import.meta.env.VITE_DEBUG === "true") {
         <v-fade-transition>
           <span v-show="disabled" class="ma-3"> Save changes before signing </span>
         </v-fade-transition>
-        <v-btn variant="tonal" prepend-icon="mdi-file-sign" :disabled="hash === undefined || disabled"
-          @click="signBundle()">
+        <v-btn
+          variant="tonal"
+          prepend-icon="mdi-file-sign"
+          :disabled="hash === undefined || disabled"
+          @click="signBundle()"
+        >
           Sign
         </v-btn>
       </v-toolbar>
@@ -197,7 +204,13 @@ if (import.meta.env.VITE_DEBUG === "true") {
       <chip-signatures v-if="item" :no-alpha-tag="true" :signatures="[{ key: item.key }]" />
     </template>
     <template #item.signature="{ item }">
-      <v-text-field v-model="item.signature" readonly class="ma-2" variant="solo" hide-details="auto" />
+      <v-text-field
+        v-model="item.signature"
+        readonly
+        class="ma-2"
+        variant="solo"
+        hide-details="auto"
+      />
     </template>
     <template #item.valid="{ item }">
       <v-chip v-if="item.valid" color="green"> Yes </v-chip>

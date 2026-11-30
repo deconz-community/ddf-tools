@@ -27,9 +27,7 @@ const user = computedAsync<any | undefined>(async () => {
 });
 
 const userName = computed(() =>
-  user.value
-    ? (user.value.username ?? "Unknown user")
-    : "Unknown user",
+  user.value ? (user.value.username ?? "Unknown user") : "Unknown user",
 );
 
 function copyUserKeyToClipboard() {

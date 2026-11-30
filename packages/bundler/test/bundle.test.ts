@@ -38,14 +38,16 @@ describe("tests", () => {
     expect(results).toContain(false);
 
     bundle.data.signatures = [];
-    const privateKey = hexToBytes("b9a40d177b44c782fc77272f31608246531919f159b0d21a8dac964d9989d655");
+    const privateKey = hexToBytes(
+      "b9a40d177b44c782fc77272f31608246531919f159b0d21a8dac964d9989d655",
+    );
     const signed = await decode(await sign(encode(bundle), [{ key: privateKey }]));
 
     expect(signed.data.signatures).toHaveLength(1);
     const [{ key, signature }] = signed.data.signatures;
     expect(await verifySignature(signed.data.hash!, key, signature)).toBe(true);
     expect(bytesToHex(signature)).toEqual(
-      "c0c7315c0e5baaad2175562bd72722023444388abcd062361de63dbbc58911a355e0d48b9e13ee747ec1cc7cb8e03b9064614df85f5a6de0efecd2bcdf674317"
+      "c0c7315c0e5baaad2175562bd72722023444388abcd062361de63dbbc58911a355e0d48b9e13ee747ec1cc7cb8e03b9064614df85f5a6de0efecd2bcdf674317",
     );
   });
 
@@ -151,7 +153,8 @@ describe("tests", () => {
 
 describe("setJSONUuid", () => {
   it("replaces the uuid and keeps the formatting", () => {
-    const source = '{\n    "schema": "devcap1.schema.json",\n    "uuid": "old", "sub": {"uuid": "x"}\n}';
+    const source =
+      '{\n    "schema": "devcap1.schema.json",\n    "uuid": "old", "sub": {"uuid": "x"}\n}';
     expect(setJSONUuid(source, "new")).toBe(source.replace('"old"', '"new"'));
   });
 
@@ -171,7 +174,11 @@ describe("Bundle.setUUID", () => {
   it("works on frozen files", () => {
     const bundle = Bundle();
     bundle.data.files = [
-      Object.freeze({ type: "DDFC", path: "a.json", data: '{\n  "schema": "x",\n  "uuid": "old"\n}' }),
+      Object.freeze({
+        type: "DDFC",
+        path: "a.json",
+        data: '{\n  "schema": "x",\n  "uuid": "old"\n}',
+      }),
     ] as any;
     bundle.setUUID("new");
     expect(bundle.data.files[0].data).toContain('"uuid": "new"');
