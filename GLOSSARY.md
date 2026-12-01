@@ -28,6 +28,10 @@ _Avoid_: Route (reserved for the plugin's dispatch side), alias
 The DDF store service, where DDF bundles are published, searched, signed and downloaded.
 _Avoid_: Marketplace, registry
 
+**Store account**:
+A user's identity on a store, which owns the store tokens issued on its behalf. The user's machine saves at most one store account per store URL; one is the default.
+_Avoid_: Store user, store login, store profile
+
 **Store token**:
 A bearer secret that authenticates a client to the store on behalf of a store account.
 _Avoid_: API key (that is a gateway secret)
