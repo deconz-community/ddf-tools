@@ -28,6 +28,14 @@ _Avoid_: Route (reserved for the plugin's dispatch side), alias
 The DDF store service, where DDF bundles are published, searched, signed and downloaded.
 _Avoid_: Marketplace, registry
 
+**DDF bundle**:
+A single file packaging one DDF with the files it depends on, which is validated, signed and published to a store as a unit.
+_Avoid_: Package, archive, DDB (that is only the file extension)
+
+**Bundle state**:
+How far a DDF bundle has been vetted on a store: alpha, beta, stable or deprecated, given by the store's own signatures on it; deprecated overrides the others.
+_Avoid_: Status, channel, `state` (on a gateway, that is a resource's current values)
+
 **Store account**:
 A user's identity on a store, which owns the store tokens issued on its behalf. The user's machine saves at most one store account per store URL; one is the default.
 _Avoid_: Store user, store login, store profile
