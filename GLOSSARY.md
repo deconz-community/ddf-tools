@@ -14,6 +14,10 @@ _Avoid_: Bridge, host, deCONZ server
 The secret a gateway issues to a client, which grants full access to that gateway's REST API.
 _Avoid_: Username, token, password
 
+**Gateway profile**:
+A gateway saved on the user's machine under a chosen name, together with the API key to reach it; one profile is the default. A gateway is identified by its bridge ID, so it has at most one profile.
+_Avoid_: Context, connection, host
+
 **Endpoint**:
 One operation of a remote API, identified by an HTTP method and a path, together with what it accepts and returns.
 _Avoid_: Route (reserved for the plugin's dispatch side), alias
