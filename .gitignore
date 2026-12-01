@@ -33,3 +33,4 @@ coverage
 uploads
 apps/store/test/.tmp-*
 .t3/
+.claude/
