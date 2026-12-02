@@ -7,6 +7,8 @@ import {
 import { Command, Option } from "commander";
 import { z } from "zod";
 import { annotateCommand, annotateOption } from "../core/catalogue";
+import type { ConfigFile } from "../core/config";
+import { addYesOption, confirmDestructive } from "../core/confirm";
 import {
   addOutputOptions,
   addReadOnlyOption,
@@ -15,9 +17,10 @@ import {
   resolveOutputFormat,
   type CliContext,
 } from "../core/context";
-import { CliError, toFailure, usageError, type ErrorHints } from "../core/errors";
+import { usageError, withHints, type ErrorHints } from "../core/errors";
 import { writeNotice, writeResult } from "../core/output";
 import { readAll, type CliRuntime } from "../core/runtime";
+import { assertBinaryDestination, saveDownload } from "./download";
 import {
   coerce,
   collectParams,
@@ -27,6 +30,13 @@ import {
   type FlagPlan,
   type ParameterPlan,
 } from "./parameters";
+import {
+  assertNoSecretArgument,
+  maskSecrets,
+  mayReturnSecrets,
+  secretFieldsOf,
+  stdinFlag,
+} from "./secrets";
 
 /** The client of one command run. */
 export interface GroupClient {
@@ -48,6 +58,8 @@ export interface Invocation {
   fetch: CliRuntime["fetch"];
   /** Writes a warning for the human on stderr. */
   warn: (message: string) => void;
+  /** The saved config, where credentials live. */
+  config: ConfigFile;
 }
 
 /**
@@ -66,7 +78,9 @@ export interface EndpointGroup {
   options(): Option[];
   /** Narrows which endpoints get a command. Internal endpoints never do. */
   include?(endpoint: EndpointDefinition, name: { module: string; key: string }): boolean;
-  connect(invocation: Invocation): GroupClient;
+  connect(invocation: Invocation): GroupClient | Promise<GroupClient>;
+  /** The file name of a download the server does not name (`<id>.ddb`). */
+  fileName?(endpoint: EndpointDefinition, params: Record<string, unknown>): string;
   /** How `<group> api <METHOD> <path>` reads `path`, shown in its help. */
   rawPathHelp: string;
   hints?: ErrorHints;
@@ -83,6 +97,11 @@ function isEndpoint(value: unknown): value is EndpointDefinition {
     "params" in value &&
     "response" in value
   );
+}
+
+/** Form parameters (files) cannot be given on the command line: those endpoints get hand-written commands. */
+function takesFiles(endpoint: EndpointDefinition) {
+  return Object.values(endpoint.params).some((param) => param.in === "form");
 }
 
 function endpointsOf(group: EndpointGroup) {
@@ -120,7 +139,7 @@ function exampleOf(path: string, plan: ParameterPlan): string | undefined {
   }
   for (const flag of plan.flags) {
     const sample = sampleOf(flag.definition);
-    if (sample === undefined) continue;
+    if (sample === undefined || flag.secret) continue;
     if (flag.shape.kind === "boolean") words.push(sample ? `--${flag.flag}` : `--no-${flag.flag}`);
     else words.push(`--${flag.flag}`, shellWord(sample));
   }
@@ -129,6 +148,14 @@ function exampleOf(path: string, plan: ParameterPlan): string | undefined {
 
 function flagOptions(flag: FlagPlan): Option[] {
   const { definition, shape } = flag;
+  if (flag.secret) {
+    const option = new Option(
+      stdinFlag(flag.param),
+      `Read ${flag.param} from stdin. ${definition.description} A secret is never given on the command line.`,
+    );
+    annotateOption(option, { type: "boolean" });
+    return [option];
+  }
   if (shape.kind === "boolean" && !flag.repeatable) {
     const on = new Option(`--${flag.flag}`, definition.description);
     const off = new Option(`--no-${flag.flag}`, `Set ${flag.param} to false`);
@@ -163,6 +190,7 @@ function addBodyOption(command: Command) {
 function flagValues(command: Command, flags: FlagPlan[]): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const flag of flags) {
+    if (flag.secret) continue;
     const key = new Option(`--${flag.flag}`).attributeName();
     if (command.getOptionValueSource(key) !== "cli") continue;
     const value = command.getOptionValue(key) as unknown;
@@ -182,33 +210,58 @@ function bodyReader(runtime: CliRuntime) {
   };
 }
 
-function invocation(command: Command, runtime: CliRuntime): Invocation {
+function invocation(command: Command, context: CliContext): Invocation {
+  const { runtime } = context;
   return {
     option: (key) => commandLineOption(command, key),
     env: runtime.env,
     fetch: runtime.fetch,
     warn: (message) => writeNotice(runtime, `Warning: ${message}`),
+    config: context.config,
   };
 }
 
-/**
- * Runs a command body; any failure becomes a `CliError` carrying the group's
- * hints, so the program reports it with the right exit code.
- */
-async function reporting(group: EndpointGroup, run: () => Promise<void>) {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof CliError) throw error;
-    const failure = toFailure(error, group.hints);
-    throw new CliError({
-      exitCode: failure.exitCode,
-      kind: failure.kind,
-      code: failure.code ?? undefined,
-      message: failure.message,
-      hint: failure.hint ?? undefined,
-    });
+function showSecretsOption() {
+  return new Option("--show-secrets", "Print secret fields (private_key…) instead of masking them");
+}
+
+/** Whether `--body` was given inline, where a secret would show in the shell history. */
+function isInlineBody(value: string | undefined) {
+  return value !== undefined && value !== "-" && !value.startsWith("@");
+}
+
+/** The secret flags given as `--<flag>-stdin`, read from stdin. */
+async function secretValues(
+  command: Command,
+  flags: FlagPlan[],
+  runtime: CliRuntime,
+  bodyFromStdin: boolean,
+): Promise<Record<string, unknown>> {
+  const given = flags.filter(
+    (flag) =>
+      flag.secret &&
+      command.getOptionValueSource(new Option(stdinFlag(flag.param)).attributeName()) === "cli",
+  );
+  if (given.length + (bodyFromStdin ? 1 : 0) > 1) {
+    throw usageError(
+      "Only one value can be read from stdin.",
+      "Put the other values in --body @<file>, or run the command once per secret.",
+      "stdin_conflict",
+    );
   }
+  const values: Record<string, unknown> = {};
+  for (const flag of given) {
+    const value = (await readAll(runtime.stdin)).trim();
+    if (!value) {
+      throw usageError(
+        `${stdinFlag(flag.param)} read nothing from stdin.`,
+        `Pipe the value in: … | ddf-tools … ${stdinFlag(flag.param)}`,
+        "empty_secret",
+      );
+    }
+    values[flag.param] = value;
+  }
+  return values;
 }
 
 function endpointCommand(
@@ -216,8 +269,10 @@ function endpointCommand(
   context: CliContext,
   name: { module: string; key: string },
   endpoint: EndpointDefinition,
+  secrets: Set<string>,
 ): Command {
   const plan = planParameters(endpoint);
+  const binary = endpoint.response.type === "blob";
   const command = new Command(kebabCase(name.key)).description(endpoint.description);
   for (const { param, definition } of plan.positionals) {
     command.argument(`<${param}>`, definition.description);
@@ -226,6 +281,16 @@ function endpointCommand(
     for (const option of flagOptions(flag)) command.addOption(option);
   }
   if (plan.body) addBodyOption(command);
+  if (binary) {
+    command.addOption(
+      new Option(
+        "--out-file <path>",
+        "Where to save the file: a path, or - for stdout (never a terminal). Default: the server's file name, in the current directory",
+      ),
+    );
+  }
+  if (mayReturnSecrets(endpoint, secrets)) command.addOption(showSecretsOption());
+  if (endpoint.destructive) addYesOption(command);
   addGroupOptions(command, group);
 
   const path = `ddf-tools ${group.name} ${name.module} ${command.name()}`;
@@ -245,21 +310,49 @@ function endpointCommand(
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;
-    await reporting(group, async () => {
+    await withHints(group.hints, async () => {
       const { runtime } = context;
       const format = await resolveOutputFormat(context, self);
       if (endpoint.method !== "GET") {
         assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
       }
+      const outFile = self.getOptionValue("outFile") as string | undefined;
+      if (binary) assertBinaryDestination(runtime, outFile);
       const bodyFlag = self.getOptionValue("body") as string | undefined;
+      const body =
+        bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
+      if (isInlineBody(bodyFlag)) {
+        assertNoSecretArgument(
+          body,
+          secrets,
+          "an inline --body",
+          (field) =>
+            `Read it from stdin with ${stdinFlag(field)}, or give the body with --body @<file> or --body -.`,
+        );
+      }
+      const positionals = self.processedArgs as string[];
       const params = collectParams(plan, {
-        positionals: self.processedArgs as string[],
-        flags: flagValues(self, plan.flags),
-        body: bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime)),
+        positionals,
+        flags: {
+          ...flagValues(self, plan.flags),
+          ...(await secretValues(self, plan.flags, runtime, bodyFlag === "-")),
+        },
+        body,
       });
-      const client = group.connect(invocation(self, runtime));
+      if (endpoint.destructive) {
+        await confirmDestructive(runtime, self, `"${[path, ...positionals].join(" ")}"`);
+      }
+      const client = await group.connect(invocation(self, context));
       const data = await client.request(endpoint, params, { raw: false });
-      writeResult(runtime, format, data, { columns: endpoint.display?.columns });
+      if (binary) {
+        await saveDownload(runtime, format, data as Blob, {
+          outFile,
+          fallbackName: group.fileName?.(endpoint, params) ?? `${command.name()}.bin`,
+        });
+        return;
+      }
+      const shown = self.getOptionValue("showSecrets") === true ? data : maskSecrets(data, secrets);
+      writeResult(runtime, format, shown, { columns: endpoint.display?.columns });
     });
   });
   return command;
@@ -317,15 +410,10 @@ function rawEndpoint(method: HttpMethod, path: string, body: Record<string, unkn
   } satisfies EndpointDefinition;
 }
 
-function apiCommand(group: EndpointGroup, context: CliContext): Command {
+function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<string>): Command {
   const named = new Map(
     endpointsOf(group)
-      // Form parameters (files) cannot be given as `--param`: those endpoints
-      // have hand-written commands.
-      .filter(
-        ({ endpoint }) =>
-          !endpoint.internal && !Object.values(endpoint.params).some((p) => p.in === "form"),
-      )
+      .filter(({ endpoint }) => !endpoint.internal && !takesFiles(endpoint))
       .map(({ module, key, endpoint }) => [`${module}.${key}`, endpoint]),
   );
   const command = new Command("api")
@@ -341,6 +429,8 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
     );
   addBodyOption(command);
   command.addOption(new Option("--raw", "Print the response as received, not normalized"));
+  command.addOption(showSecretsOption());
+  addYesOption(command);
   addGroupOptions(command, group);
   command.addHelpText(
     "after",
@@ -349,14 +439,25 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
   annotateCommand(command, { destructive: false });
 
   command.action(async (target: string, path: string | undefined, _options, self: Command) => {
-    await reporting(group, async () => {
+    await withHints(group.hints, async () => {
       const { runtime } = context;
       await resolveOutputFormat(context, self);
       const bodyFlag = self.getOptionValue("body") as string | undefined;
       const body =
         bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
+      const secretHint = () =>
+        "Give the body with --body @<file> or --body -, or use the generated command and its --<field>-stdin flag.";
+      if (isInlineBody(bodyFlag)) {
+        assertNoSecretArgument(body, secrets, "an inline --body", secretHint);
+      }
+      const given = self.getOptionValue("param") as Record<string, string> | undefined;
+      assertNoSecretArgument(
+        given,
+        secrets,
+        "--param",
+        (field) => `${secretHint()} Here: ${stdinFlag(field)}.`,
+      );
       const raw = self.getOptionValue("raw") === true;
-      const client = group.connect(invocation(self, runtime));
 
       let endpoint: EndpointDefinition;
       let params: Record<string, unknown>;
@@ -375,7 +476,7 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
         if (method === "GET" && body) {
           throw usageError("A GET request has no body.", "Put query parameters in the path.");
         }
-        endpoint = rawEndpoint(method, client.rawPath?.(path) ?? path, body);
+        endpoint = rawEndpoint(method, path, body);
         params = { ...body };
         rawPath = true;
       } else {
@@ -402,18 +503,26 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
         endpoint = found;
         params = {
           ...body,
-          ...namedParams(found, (self.getOptionValue("param") as Record<string, string>) ?? {}),
+          ...namedParams(found, given ?? {}),
         };
       }
       if (endpoint.method !== "GET") {
         assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
       }
+      // A raw DELETE may delete anything: it is confirmed like a destructive endpoint.
+      if (endpoint.destructive || endpoint.method === "DELETE") {
+        await confirmDestructive(runtime, self, `"${endpoint.method} ${endpoint.path}"`);
+      }
+      const client = await group.connect(invocation(self, context));
+      if (rawPath)
+        endpoint = { ...endpoint, path: client.rawPath?.(endpoint.path) ?? endpoint.path };
       const data = await client.request(endpoint, params, { raw }).catch((error: unknown) => {
         // A raw path cannot know its response type: an empty success (204) is `null`.
         if (rawPath && isEmptySuccess(error)) return null;
         throw error;
       });
-      writeResult(runtime, "json", data ?? null);
+      const shown = self.getOptionValue("showSecrets") === true ? data : maskSecrets(data, secrets);
+      writeResult(runtime, "json", shown ?? null);
     });
   });
   return command;
@@ -428,9 +537,11 @@ export function createGroupCommand(group: EndpointGroup, context: CliContext): C
   if (group.aliases) root.aliases(group.aliases);
   addGroupOptions(root, group);
 
+  const exposed = endpointsOf(group).filter(({ endpoint }) => !endpoint.internal);
+  const secrets = secretFieldsOf(exposed.map(({ endpoint }) => endpoint));
   const modules = new Map<string, Command>();
-  for (const { module, key, endpoint } of endpointsOf(group)) {
-    if (endpoint.internal) continue;
+  for (const { module, key, endpoint } of exposed) {
+    if (takesFiles(endpoint)) continue;
     if (group.include && !group.include(endpoint, { module, key })) continue;
     let parent = modules.get(module);
     if (!parent) {
@@ -438,9 +549,9 @@ export function createGroupCommand(group: EndpointGroup, context: CliContext): C
       modules.set(module, parent);
       root.addCommand(parent);
     }
-    parent.addCommand(endpointCommand(group, context, { module, key }, endpoint));
+    parent.addCommand(endpointCommand(group, context, { module, key }, endpoint, secrets));
   }
   if (modules.has("api")) throw new Error(`${group.name}: a module cannot be named "api".`);
-  root.addCommand(apiCommand(group, context));
+  root.addCommand(apiCommand(group, context, secrets));
   return root;
 }

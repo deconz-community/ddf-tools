@@ -19,6 +19,8 @@ export interface FlagPlan {
   shape: ScalarShape;
   /** A query array: the flag can be repeated. */
   repeatable: boolean;
+  /** A secret: read from stdin with `--<flag>-stdin`, never given on the command line. */
+  secret: boolean;
 }
 
 /** How an endpoint's parameters map to the command line. */
@@ -129,6 +131,7 @@ export function planParameters(endpoint: EndpointDefinition): ParameterPlan {
         definition,
         shape: (shape ?? item)!,
         repeatable: !shape,
+        secret: definition.secret === true,
       });
     } else if (definition.in === "query") {
       throw new Error(

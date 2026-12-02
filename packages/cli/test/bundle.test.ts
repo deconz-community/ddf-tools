@@ -4,7 +4,7 @@ import process from "node:process";
 import { join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { bundleCommand } from "../src/bundle.js";
+import { bundleCommand, type BundleCommandDependencies } from "../src/bundle.js";
 import { captureOutput, createStoreWithAuthor, runCli, storeUrl } from "./support.js";
 
 const devices = resolve(import.meta.dirname, "../../vscode-extension/sample-data/devices");
@@ -23,9 +23,9 @@ async function setup() {
   const output = captureOutput();
   cleanups.push(output.restore);
 
-  async function run(...args: string[]) {
+  async function runWith(dependencies: BundleCommandDependencies, ...args: string[]) {
     const command = new Command();
-    bundleCommand(command, { fetch: author.fetch });
+    bundleCommand(command, { fetch: author.fetch, env: {}, ...dependencies });
     await command.parseAsync(
       [
         "node",
@@ -41,6 +41,7 @@ async function setup() {
       { from: "node" },
     );
   }
+  const run = (...args: string[]) => runWith({}, ...args);
 
   const bundleIds = () =>
     (author.store.client.prepare("SELECT id FROM bundles").all() as Array<{ id: string }>).map(
@@ -49,7 +50,7 @@ async function setup() {
   /** Spinner and console lines, with the temporary directory replaced by `<dir>`. */
   const lines = () => output.stderr.map((line) => line.replaceAll(directory, "<dir>"));
 
-  return { ...author, output, run, bundleIds, lines, directory };
+  return { ...author, output, run, runWith, bundleIds, lines, directory };
 }
 
 // Each test builds and validates a real bundle, which is slow when the whole suite runs.
@@ -135,9 +136,18 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
 
     expect(lines()).toEqual([
       "- Starting Bundler",
-      "✖ You must provide both --store-url and --store-token when using --upload",
+      "✖ No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
     ]);
     expect(bundleIds()).toEqual([]);
+  });
+
+  it("finds the token in DDF_STORE_TOKEN", async () => {
+    const { secret, runWith, bundleIds, authorizations } = await setup();
+
+    await runWith({ env: { DDF_STORE_URL: storeUrl, DDF_STORE_TOKEN: secret } }, "--upload");
+
+    expect(bundleIds()).toHaveLength(1);
+    expect(authorizations).toEqual([`Bearer ${secret}`]);
   });
 });
 

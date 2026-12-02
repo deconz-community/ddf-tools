@@ -210,12 +210,9 @@ describe("store errors and exit codes", () => {
 });
 
 describe("what the store group exposes", () => {
-  it("generates no command for writes, internal endpoints or files", async () => {
+  it("generates no command for internal endpoints or file uploads", async () => {
     for (const args of [
-      ["store", "uuid", "generate"],
-      ["store", "bundle", "deprecate", "x"],
-      ["store", "bundle", "download", "x"],
-      ["store", "account", "get"],
+      ["store", "bundle", "upload", "x.ddb"],
       ["store", "auth", "login"],
       ["store", "token", "list"],
       ["store", "avatar", "get", "x"],

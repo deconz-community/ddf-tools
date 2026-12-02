@@ -1,9 +1,13 @@
 import os from "node:os";
 import process from "node:process";
+import { terminalPrompt } from "./prompt";
 
 export interface OutputStream {
-  write(chunk: string): unknown;
+  write(chunk: string | Uint8Array): unknown;
 }
+
+/** Asks the human one question on the terminal; `secret` hides what they type. */
+export type Prompt = (message: string, options?: { secret?: boolean }) => Promise<string>;
 
 /**
  * Everything the CLI takes from the outside world. `index.ts` passes the real
@@ -21,6 +25,12 @@ export interface CliRuntime {
   platform: NodeJS.Platform;
   /** The user's home directory, to place the config directory. */
   homedir: string;
+  /** The machine's name, to name the store tokens it creates. */
+  hostname: string;
+  /** The working directory, where downloads go by default. */
+  cwd: string;
+  /** Only called when stdin and stderr are terminals. */
+  prompt: Prompt;
 }
 
 export function processRuntime(): CliRuntime {
@@ -37,6 +47,9 @@ export function processRuntime(): CliRuntime {
     },
     platform: process.platform,
     homedir: os.homedir(),
+    hostname: os.hostname(),
+    cwd: process.cwd(),
+    prompt: terminalPrompt,
   };
 }
 
@@ -52,4 +65,9 @@ export async function readAll(stream: AsyncIterable<string | Uint8Array>): Promi
     text += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
   }
   return text + decoder.decode();
+}
+
+/** Whether the CLI can ask the human a question: stdin and stderr are terminals. */
+export function canPrompt(runtime: CliRuntime): boolean {
+  return runtime.isTTY.stdin && runtime.isTTY.stderr;
 }

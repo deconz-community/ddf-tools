@@ -113,6 +113,11 @@ async function run(args: string[], options: { stdin?: string; env?: Record<strin
     isTTY: { stdin: false, stdout: false, stderr: false },
     platform: "linux",
     homedir: "/nonexistent",
+    hostname: "test-host",
+    cwd: "/nonexistent",
+    prompt: async () => {
+      throw new Error("No prompt in generator tests");
+    },
   });
   const group = createGroupCommand(fakeGroup(calls), context);
   const root = new Command("ddf-tools").enablePositionalOptions().exitOverride();
@@ -247,7 +252,7 @@ describe("command generator", () => {
 });
 
 describe("generator limits", () => {
-  it("refuses at build time an endpoint it cannot express on the command line", () => {
+  it("leaves out an endpoint that takes files, which needs a hand-written command", () => {
     const upload = defineEndpoint({
       method: "POST",
       path: "/upload",
@@ -259,6 +264,8 @@ describe("generator limits", () => {
     });
     const group = { ...fakeGroup([]), modules: { file: { upload } } };
 
-    expect(() => createGroupCommand(group, {} as never)).toThrow(/hand-written command/);
+    const command = createGroupCommand(group, {} as never);
+
+    expect(command.commands.map((child) => child.name())).toEqual(["api"]);
   });
 });

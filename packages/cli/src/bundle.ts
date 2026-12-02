@@ -5,7 +5,10 @@ import process from "node:process";
 import { type Command as TypedCommand, program } from "@commander-js/extra-typings";
 import type { Command } from "commander";
 import { assertWritable } from "./core/context";
-import { resolveStoreUrl } from "./store/url";
+import type { ConfigFile } from "./core/config";
+import { readStoreAccounts } from "./store/accounts";
+import { resolveStoreTarget } from "./store/target";
+import { DEFAULT_STORE_URL } from "./store/url";
 import {
   buildFromFiles,
   createSource,
@@ -34,6 +37,8 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T/;
 export interface BundleCommandDependencies {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
+  /** Where saved store accounts are read from; none without it. */
+  config?: ConfigFile;
 }
 
 export function bundleCommand(
@@ -57,9 +62,12 @@ export function bundleCommand(
     .option("--upload", "Upload the bundle to the store after creating it", false)
     .option(
       "-s, --store-url <url>",
-      "The store to upload to (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+      `The store to upload to (default: DDF_STORE_URL, then the default store account, then ${DEFAULT_STORE_URL})`,
     )
-    .option("--store-token <token>", "Authentication token")
+    .option(
+      "--store-token <token>",
+      "Authentication token (default: DDF_STORE_TOKEN, then the saved store account)",
+    )
     .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
     .option("--store-bundle-status <status>", "Status of the bundle (alpha, beta, stable)", "alpha")
     .option(
@@ -73,14 +81,18 @@ export function bundleCommand(
       if (options.upload) {
         assertWritable(command as unknown as Command, env, "upload bundles to the store");
       }
-      const storeUrl = resolveStoreUrl(options.storeUrl, env);
+      const { url: storeUrl, token: storeToken } = resolveStoreTarget({
+        url: options.storeUrl,
+        token: options.storeToken,
+        env,
+        accounts: await readStoreAccounts(dependencies.config),
+      });
       const {
         output,
         generic,
         validate,
         privateKey,
         upload,
-        storeToken,
         storeBundleStatus,
         fileModifiedMethod,
         debug,
@@ -98,9 +110,11 @@ export function bundleCommand(
       };
 
       // #region Validate options
-      if (upload && (!storeUrl || !storeToken)) {
+      if (upload && !storeToken) {
         spinner.fail(
-          chalk.red("You must provide both --store-url and --store-token when using --upload"),
+          chalk.red(
+            "No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
+          ),
         );
         return;
       }
@@ -571,7 +585,7 @@ export function bundleCommand(
 
         spinner.start(chalk.blue(`Uploading bundles to the store by group of ${CHUNK_SIZE}`));
         const client = createStoreClient({
-          baseUrl: storeUrl!,
+          baseUrl: storeUrl,
           token: storeToken!,
           fetch: dependencies.fetch,
         });
