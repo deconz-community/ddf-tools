@@ -114,6 +114,11 @@ export function writeFailure(runtime: CliRuntime, format: OutputFormat, failure:
   if (hint) runtime.stderr.write(`${dim("Hint:", color)} ${hint}\n`);
 }
 
+/** `count` followed by `singular`, or by `plural` (`singular` + "s" by default). */
+export function plural(count: number, singular: string, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 /** A notice for the human (progress, confirmation), on stderr. */
 export function writeNotice(runtime: CliRuntime, message: string) {
   runtime.stderr.write(`${message}\n`);

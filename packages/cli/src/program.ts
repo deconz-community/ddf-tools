@@ -43,15 +43,15 @@ export function createProgram(context: CliContext): Command {
   addReadOnlyOption(program as unknown as Command);
 
   const dependencies = { fetch: runtime.fetch, env: runtime.env, config: context.config };
-  validateCommand(program);
-  bundleCommand(program, dependencies);
-  bulkCommand(program, dependencies);
+  const root = program as unknown as Command;
+  root.addCommand(validateCommand(context));
+  root.addCommand(bundleCommand(context));
+  root.addCommand(bulkCommand(context));
   registerUploadCommands(program, {
     ...dependencies,
     out: (message) => void runtime.stdout.write(`${message}\n`),
     error: (message) => void runtime.stderr.write(`${message}\n`),
   });
-  const root = program as unknown as Command;
   root.addCommand(authCommand(context, [storeAuthTarget]));
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));

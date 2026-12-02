@@ -23,9 +23,19 @@ export type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
  * - `policy`: refused by `--read-only`;
  * - `auth`: no credentials where some are needed;
  * - `config`: the config file cannot be read or written;
+ * - `validation`: local files are not valid DDFs (`validate`, `bulk uuid`);
+ * - `filesystem`: a local file cannot be read, built or written;
  * - `internal`: anything unexpected.
  */
-export type FailureKind = ApiError["kind"] | "usage" | "policy" | "auth" | "config" | "internal";
+export type FailureKind =
+  | ApiError["kind"]
+  | "usage"
+  | "policy"
+  | "auth"
+  | "config"
+  | "validation"
+  | "filesystem"
+  | "internal";
 
 /** What a failed command reports, on stderr and through its exit code. */
 export interface Failure {
@@ -64,7 +74,6 @@ export class CliError extends Error {
 export function usageError(message: string, hint?: string, code = "invalid_usage") {
   return new CliError({ exitCode: ExitCode.usage, kind: "usage", code, message, hint });
 }
-
 /** Hints that depend on the API a command talks to. */
 export interface ErrorHints {
   /** After a 401 or 403. */

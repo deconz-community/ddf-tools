@@ -37,9 +37,21 @@ export function addOutputOptions(command: Command): Command {
     "--output <format>",
     "Output format (default: DDF_OUTPUT, then settings, then human)",
   ).choices(outputFormats);
-  const json = new Option("--json", "Shortcut for --output json");
-  formatOptions.add(output).add(json);
-  return command.addOption(output).addOption(json);
+  formatOptions.add(output);
+  return addJsonOption(command.addOption(output));
+}
+
+/**
+ * `--json` alone, for `bundle`, whose `-o, --output <path>` is a directory
+ * until #177 renames it.
+ */
+export function addJsonOption(
+  command: Command,
+  description = "Shortcut for --output json",
+): Command {
+  const json = new Option("--json", description);
+  formatOptions.add(json);
+  return command.addOption(json);
 }
 
 /** `--read-only`: refuse anything that writes to a remote API. */
@@ -93,8 +105,13 @@ export async function resolveOutputFormat(
 ): Promise<OutputFormat> {
   let flag: OutputFormat | undefined;
   for (let current: Command | null = command; current && !flag; current = current.parent) {
+    const level = current;
+    // Only the format options: `bundle -o, --output <path>` is a directory.
     const given = (key: string) =>
-      current!.getOptionValueSource(key) === "cli" ? current!.getOptionValue(key) : undefined;
+      level.options.some((o) => o.attributeName() === key && formatOptions.has(o)) &&
+      level.getOptionValueSource(key) === "cli"
+        ? level.getOptionValue(key)
+        : undefined;
     flag = levelFormat(given("json"), given("output"));
   }
   const format = flag ?? (await defaultFormat(context));
