@@ -3,10 +3,11 @@ import path from "node:path";
 import process from "node:process";
 import { Command, program } from "@commander-js/extra-typings";
 import {
+  bundle,
   createStoreClient,
   uploadBundles,
   type StoreUploadState,
-} from "@deconz-community/store-api-client";
+} from "@deconz-community/api-client/store";
 import glob from "fast-glob";
 
 const defaultStoreUrl = "https://ddf.cryonet.io";
@@ -66,7 +67,7 @@ export async function uploadBundlePaths(
   }
 
   const client = createStoreClient({
-    url: options.storeUrl,
+    baseUrl: options.storeUrl,
     token: options.storeToken,
     fetch: dependencies.fetch,
   });
@@ -95,11 +96,8 @@ export async function uploadBundlePaths(
       for (const file of result.results) {
         if (file.success) {
           uploaded++;
-          const downloadUrl = new URL(
-            `v1/bundles/${encodeURIComponent(file.id)}/download`,
-            options.storeUrl,
-          );
-          out(`${file.file} uploaded successfully (${options.state}): ${downloadUrl.toString()}`);
+          const downloadUrl = client.url(bundle.download, { id: file.id });
+          out(`${file.file} uploaded successfully (${options.state}): ${downloadUrl}`);
         } else {
           failed++;
           reportError(`${file.file} failed to upload: ${file.error.code} - ${file.error.message}`);

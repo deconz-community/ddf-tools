@@ -2,17 +2,21 @@ import type { Command } from "@commander-js/extra-typings";
 import fs from "node:fs/promises";
 import { program } from "@commander-js/extra-typings";
 import { setJSONUuid } from "@deconz-community/ddf-bundler";
-import { createStoreClient, generateDdfUuids } from "@deconz-community/store-api-client";
+import { createStoreClient, uuid } from "@deconz-community/api-client/store";
 import glob from "fast-glob";
 import { z } from "zod";
 
-export function bulkCommand() {
-  const bulk = program.command("bulk").description("Bulk operations on DDF files.");
-
-  bulkUUIDCommand(bulk);
+export interface BulkCommandDependencies {
+  fetch?: typeof fetch;
 }
 
-export function bulkUUIDCommand(command: Command) {
+export function bulkCommand(root: Command = program, dependencies: BulkCommandDependencies = {}) {
+  const bulk = root.command("bulk").description("Bulk operations on DDF files.");
+
+  bulkUUIDCommand(bulk, dependencies);
+}
+
+export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDependencies = {}) {
   command
     .command("uuid")
     .description("Add missing UUID on DDF file.")
@@ -93,8 +97,12 @@ export function bulkUUIDCommand(command: Command) {
         return;
       }
 
-      const client = createStoreClient({ url: storeUrl, token: storeToken });
-      const newUUIDs = await generateDdfUuids(client, filesToEdit.length);
+      const client = createStoreClient({
+        baseUrl: storeUrl,
+        token: storeToken,
+        fetch: dependencies.fetch,
+      });
+      const newUUIDs = await client.request(uuid.generate, { count: filesToEdit.length });
 
       await Promise.all(
         filesToEdit.map(async ([inputFile, content], index) => {

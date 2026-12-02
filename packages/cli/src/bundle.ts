@@ -2,7 +2,7 @@ import type { Source, ValidationError } from "@deconz-community/ddf-bundler";
 import fs from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { program } from "@commander-js/extra-typings";
+import { type Command, program } from "@commander-js/extra-typings";
 import {
   buildFromFiles,
   createSource,
@@ -12,10 +12,11 @@ import {
 } from "@deconz-community/ddf-bundler";
 import { createValidator } from "@deconz-community/ddf-validator";
 import {
+  bundle as storeBundle,
   createStoreClient,
   uploadBundles,
   type StoreUploadState,
-} from "@deconz-community/store-api-client";
+} from "@deconz-community/api-client/store";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import chalk from "chalk";
 import glob from "fast-glob";
@@ -27,8 +28,15 @@ import { fromZodError } from "zod-validation-error";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T/;
 
-export function bundleCommand() {
-  program
+export interface BundleCommandDependencies {
+  fetch?: typeof fetch;
+}
+
+export function bundleCommand(
+  root: Command = program,
+  dependencies: BundleCommandDependencies = {},
+) {
+  root
     .command("bundle")
     .description("Create a bundle from a file")
     .argument("<path>", "Source DDF file / directory")
@@ -554,7 +562,11 @@ export function bundleCommand() {
         const CHUNK_SIZE = 10;
 
         spinner.start(chalk.blue(`Uploading bundles to the store by group of ${CHUNK_SIZE}`));
-        const client = createStoreClient({ url: storeUrl!, token: storeToken! });
+        const client = createStoreClient({
+          baseUrl: storeUrl!,
+          token: storeToken!,
+          fetch: dependencies.fetch,
+        });
 
         const entries = Object.entries(bundleToUpload);
         let errorCount = 0;
@@ -575,7 +587,7 @@ export function bundleCommand() {
               if (result.success) {
                 spinner.info(
                   chalk.green(
-                    `[${name}] uploaded successfully at ${storeUrl}/v1/bundles/${encodeURIComponent(result.id)}/download`,
+                    `[${name}] uploaded successfully at ${client.url(storeBundle.download, { id: result.id })}`,
                   ),
                 );
               } else {
