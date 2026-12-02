@@ -509,3 +509,53 @@ describe("fake plugin: extra routes", () => {
     expect((await send(plugin, "GET", api("/lights/2"))).status).toBe(200);
   });
 });
+
+describe("fake plugin: review fixes", () => {
+  it("rejects a request whose signal is already aborted, without applying it", async () => {
+    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      send(plugin, "PUT", api("/lights/2/state"), {
+        body: JSON.stringify({ on: true }),
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(plugin.get("/lights/2/state")).toMatchObject({ on: false });
+  });
+
+  it("shows a config write in the basic config too, with a new ETag", async () => {
+    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    const etag = (await send(plugin, "GET", "/api/config")).headers.get("etag")!;
+    await send(plugin, "PUT", api("/config"), { body: JSON.stringify({ name: "Home" }) });
+    for (const path of ["/api/config", "/api/nope/config"]) {
+      const response = await send(plugin, "GET", path, { headers: { "If-None-Match": etag } });
+      expect(response.status, path).toBe(200);
+      expect((await response.json()).name, path).toBe("Home");
+    }
+  });
+
+  it("matches extra routes on the path without its query string", async () => {
+    const fixture = minimalFixture();
+    fixture.resources["/ddf/descriptors?next=2"] = { descriptors: {} };
+    const seen: Array<{ path: string; id?: string }> = [];
+    const plugin = createFakePlugin({
+      fixture,
+      routes: [
+        {
+          method: "GET",
+          path: "/ddf/descriptors",
+          handle: ({ path }) => void seen.push({ path }),
+        },
+        {
+          method: "GET",
+          path: "/lights/:id",
+          handle: ({ path, params }) => void seen.push({ path, id: params.id }),
+        },
+      ],
+    });
+    expect((await send(plugin, "GET", api("/ddf/descriptors?next=2"))).status).toBe(200);
+    expect((await send(plugin, "GET", api("/lights/2?x=1"))).status).toBe(200);
+    expect(seen).toEqual([{ path: "/ddf/descriptors" }, { path: "/lights/2", id: "2" }]);
+  });
+});

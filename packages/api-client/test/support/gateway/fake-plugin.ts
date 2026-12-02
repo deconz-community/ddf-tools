@@ -328,6 +328,8 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
       if (Object.hasOwn(target, key)) {
         target[key] = value;
         changed[key] = value;
+        // The basic config shares its values with the full one (`gwName`…).
+        if (isConfig && Object.hasOwn(fixture.basicConfig, key)) fixture.basicConfig[key] = value;
         list.push({ success: { [`${path}/${key}`]: value } });
       } else if (!isConfig) {
         // `PUT /config` ignores unknown keys (`rest_configuration.cpp · modifyConfig`).
@@ -365,7 +367,16 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
     return json(list, status);
   }
 
-  async function authenticated(request: Request, path: string, requestPath: string) {
+  /**
+   * `path` is the pathname after `/api/<key>`, used to match routes; `lookup`
+   * adds the query string when the fixture has a body for it.
+   */
+  async function authenticated(
+    request: Request,
+    path: string,
+    lookup: string,
+    requestPath: string,
+  ) {
     const method = request.method;
     const version = acceptVersion(request.headers.get("Accept"));
     for (const route of routes) {
@@ -376,9 +387,9 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
       if (response) return response;
     }
 
-    const value = get(path);
+    const value = get(lookup);
     if (method === "GET" && value !== undefined) {
-      return serve(request, path, value, ETAG_PATHS.test(path), requestPath);
+      return serve(request, path, value, lookup === path && ETAG_PATHS.test(path), requestPath);
     }
     if ((method === "PUT" || method === "PATCH") && path !== "") return write(request, path);
 
@@ -424,6 +435,7 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
     const pathWithQuery = `${path}${url.search}`;
     const response = await authenticated(
       request,
+      path,
       url.search && Object.hasOwn(resources, pathWithQuery) ? pathWithQuery : path,
       url.pathname,
     );
@@ -436,7 +448,14 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
   }
 
   const plugin: FakePlugin = {
-    fetch: (async (input, init) => handle(new Request(input, init))) as typeof globalThis.fetch,
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      // Like the native fetch: an aborted request is never sent.
+      if (request.signal.aborted) {
+        throw request.signal.reason ?? new DOMException("This operation was aborted", "AbortError");
+      }
+      return handle(request);
+    }) as typeof globalThis.fetch,
     WebSocket: class extends FakeWebSocket {
       constructor(url: string | URL, protocols?: string | string[]) {
         super(url, protocols);

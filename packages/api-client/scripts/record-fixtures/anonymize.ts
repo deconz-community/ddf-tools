@@ -92,7 +92,14 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
     } else if (isObject(value)) {
       for (const [childKey, child] of Object.entries(value)) collectIps(child, childKey);
     }
-  })({ basicConfig: fixture.basicConfig, resources: fixture.resources }, "");
+  })(
+    {
+      basicConfig: fixture.basicConfig,
+      resources: fixture.resources,
+      events: fixture.events.map((event) => event.message),
+    },
+    "",
+  );
 
   const ieee = (real: string) =>
     placeholders.get(
@@ -164,7 +171,11 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
   }
 
   return {
-    meta: structuredClone(fixture.meta),
+    // Failed reads are listed by path, such as `/devices/<uniqueid>`.
+    meta: {
+      ...structuredClone(fixture.meta),
+      unavailable: walk(fixture.meta.unavailable) as Record<string, number>,
+    },
     basicConfig: walk(fixture.basicConfig) as Record<string, unknown>,
     resources: walk(fixture.resources) as Record<string, unknown>,
     events: fixture.events.map((event) => ({ at: event.at, message: walk(event.message) })),

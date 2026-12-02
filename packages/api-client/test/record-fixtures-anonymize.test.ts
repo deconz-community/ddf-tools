@@ -189,3 +189,25 @@ describe("record-fixtures: anonymization", () => {
     expect((resources["/config"] as Record<string, unknown>).wifiname).toBe("wifi-1");
   });
 });
+
+describe("record-fixtures: anonymization of events and metadata", () => {
+  it("anonymizes an IP that only appears in an event", () => {
+    const input = realFixture();
+    input.events.push({ at: 2000, message: { r: "sensors", config: { ipaddress: "10.1.2.3" } } });
+    const output = anonymizeFixture(input, secrets);
+    expect(JSON.stringify(output.events)).not.toContain("10.1.2.3");
+    expect(output.events.at(-1)?.message).toMatchObject({
+      config: { ipaddress: expect.stringMatching(/^192\.0\.2\.\d+$/) },
+    });
+  });
+
+  it("anonymizes the paths listed as unavailable, with the same mapping", () => {
+    const input = realFixture();
+    input.meta.unavailable = { [`/devices/${REAL.motion}`]: 404, "/alarmsystems": 404 };
+    const output = anonymizeFixture(input, secrets);
+    const motion = (output.resources["/sensors"] as Record<string, { uniqueid: string }>)[
+      "2"
+    ]!.uniqueid.replace(/-01-0406$/, "");
+    expect(output.meta.unavailable).toEqual({ [`/devices/${motion}`]: 404, "/alarmsystems": 404 });
+  });
+});
