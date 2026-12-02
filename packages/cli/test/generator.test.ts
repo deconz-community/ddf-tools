@@ -269,3 +269,62 @@ describe("generator limits", () => {
     expect(command.commands.map((child) => child.name())).toEqual(["api"]);
   });
 });
+
+describe("hand-written commands", () => {
+  const upload = defineEndpoint({
+    method: "POST",
+    path: "/lights/upload",
+    category: "Lights",
+    destructive: false,
+    description: "Upload.",
+    params: { file: { in: "form", schema: z.instanceof(Blob), description: "A file." } },
+    response: { type: "empty" },
+  });
+
+  function handWritten(name: string, module = "light") {
+    return {
+      module,
+      create: () => {
+        const command = new Command(name).description(`Hand-written ${name}.`);
+        command.argument("<paths...>", "Files");
+        command.action(() => undefined);
+        return command;
+      },
+    };
+  }
+
+  it("replace the generated command of the same path, in place, in the tree and the catalogue", () => {
+    const group = {
+      ...fakeGroup([]),
+      modules: { light: { setState, upload, list } },
+      commands: [handWritten("list"), handWritten("upload")],
+    } satisfies EndpointGroup;
+
+    const command = createGroupCommand(group, {} as never);
+    const light = command.commands.find((child) => child.name() === "light")!;
+
+    expect(light.commands.map((child) => child.name())).toEqual(["set-state", "upload", "list"]);
+    expect(light.commands.map((child) => child.description())).toEqual([
+      "Change a light's state.",
+      "Hand-written upload.",
+      "Hand-written list.",
+    ]);
+    const replaced = light.commands.find((child) => child.name() === "list")!;
+    expect(describeCommand(replaced)).toMatchObject({
+      command: "fake light list",
+      description: "Hand-written list.",
+      arguments: [{ name: "paths", variadic: true }],
+    });
+    expect(describeCommand(replaced)).not.toHaveProperty("endpoint");
+    // The group's options apply to it too.
+    expect(replaced.options.map((option) => option.long)).toEqual(
+      expect.arrayContaining(["--url", "--output", "--json", "--read-only"]),
+    );
+  });
+
+  it("must replace an endpoint of the group", () => {
+    const group = { ...fakeGroup([]), commands: [handWritten("missing")] } satisfies EndpointGroup;
+
+    expect(() => createGroupCommand(group, {} as never)).toThrow(/fake light missing/);
+  });
+});

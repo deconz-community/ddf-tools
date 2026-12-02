@@ -52,6 +52,12 @@
           "destructive": false
         },
         {
+          "name": "upload",
+          "command": "ddf-tools store bundle upload",
+          "description": "Upload .ddb bundles: files, and directories walked recursively. Each file gets its own result.",
+          "destructive": false
+        },
+        {
           "name": "sign",
           "command": "ddf-tools store bundle sign",
           "description": "Set a bundle's state by adding the store's signature. `beta` and `stable` require a contributor.",

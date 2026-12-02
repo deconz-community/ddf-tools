@@ -84,6 +84,18 @@ export interface EndpointGroup {
   /** How `<group> api <METHOD> <path>` reads `path`, shown in its help. */
   rawPathHelp: string;
   hints?: ErrorHints;
+  /**
+   * Hand-written commands. Each one replaces, in place, the generated command
+   * of the same path `<group> <module> <name>`, even for an endpoint the
+   * generator leaves out (files), and gets the group's options.
+   */
+  commands?: HandWrittenCommand[];
+}
+
+/** A command written by hand in a generated group, such as `store bundle upload`. */
+export interface HandWrittenCommand {
+  module: string;
+  create(context: CliContext): Command;
 }
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -210,7 +222,8 @@ function bodyReader(runtime: CliRuntime) {
   };
 }
 
-function invocation(command: Command, context: CliContext): Invocation {
+/** What a command of the group knows when it opens its client; hand-written commands too. */
+export function invocation(command: Command, context: CliContext): Invocation {
   const { runtime } = context;
   return {
     option: (key) => commandLineOption(command, key),
@@ -528,17 +541,33 @@ export function createGroupCommand(group: EndpointGroup, context: CliContext): C
 
   const exposed = endpointsOf(group).filter(({ endpoint }) => !endpoint.internal);
   const secrets = secretFieldsOf(exposed.map(({ endpoint }) => endpoint));
+  const handWritten = new Map<string, Command>(
+    (group.commands ?? []).map((written) => {
+      const command = written.create(context);
+      return [`${written.module} ${command.name()}`, command];
+    }),
+  );
   const modules = new Map<string, Command>();
   for (const { module, key, endpoint } of exposed) {
-    if (takesFiles(endpoint)) continue;
-    if (group.include && !group.include(endpoint, { module, key })) continue;
+    const path = `${module} ${kebabCase(key)}`;
+    const written = handWritten.get(path);
+    handWritten.delete(path);
+    if (!written && takesFiles(endpoint)) continue;
+    if (!written && group.include && !group.include(endpoint, { module, key })) continue;
     let parent = modules.get(module);
     if (!parent) {
       parent = addGroupOptions(new Command(module).description(endpoint.category), group);
       modules.set(module, parent);
       root.addCommand(parent);
     }
-    parent.addCommand(endpointCommand(group, context, { module, key }, endpoint, secrets));
+    parent.addCommand(
+      written
+        ? addGroupOptions(written, group)
+        : endpointCommand(group, context, { module, key }, endpoint, secrets),
+    );
+  }
+  for (const path of handWritten.keys()) {
+    throw new Error(`${group.name} ${path}: a hand-written command must replace an endpoint.`);
   }
   if (modules.has("api")) throw new Error(`${group.name}: a module cannot be named "api".`);
   root.addCommand(apiCommand(group, context, secrets));
