@@ -22,6 +22,10 @@ _Avoid_: Context, connection, host
 One operation of a remote API, identified by an HTTP method and a path, together with what it accepts and returns.
 _Avoid_: Route (reserved for the plugin's dispatch side), alias
 
+**Event**:
+A message a gateway pushes on its own to signal that a resource was added, changed or deleted, or that a scene was called.
+_Avoid_: Notification, websocket message, push
+
 ### Store
 
 **Store**:
