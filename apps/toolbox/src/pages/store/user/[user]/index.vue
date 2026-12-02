@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computedAsync } from "@vueuse/core";
+import { user } from "@deconz-community/api-client/store";
 
 const props = defineProps<{
   user: string;
@@ -12,7 +13,7 @@ const userProfile = computedAsync(
     // If I look my own profile, I can get it from the profile store
     if (store.profile?.id === props.user) return store.profile;
     try {
-      return await store.api?.getUserById(props.user);
+      return await store.client?.request(user.get, { id: props.user });
     } catch {
       return undefined;
     }

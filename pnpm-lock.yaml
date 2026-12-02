@@ -259,6 +259,9 @@ importers:
 
   apps/toolbox:
     dependencies:
+      '@deconz-community/api-client':
+        specifier: workspace:^
+        version: link:../../packages/api-client
       '@deconz-community/ddf-bundler':
         specifier: workspace:^
         version: link:../../packages/bundler
@@ -268,9 +271,6 @@ importers:
       '@deconz-community/rest-client':
         specifier: workspace:^
         version: link:../../packages/rest-client
-      '@deconz-community/store-api-client':
-        specifier: workspace:^
-        version: link:../../packages/store-api-client
       '@guolao/vue-monaco-editor':
         specifier: ^1.6.0
         version: 1.6.0(monaco-editor@0.57.0)(vue@3.5.45(typescript@7.0.2))
