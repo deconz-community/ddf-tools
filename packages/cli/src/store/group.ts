@@ -49,6 +49,8 @@ export const storeGroup: EndpointGroup = {
         ),
     });
     return {
+      // `--raw` changes nothing here: the store client returns the response
+      // as received, with no normalization to skip.
       request: (endpoint, params) =>
         (client.request as (endpoint: EndpointDefinition, params: unknown) => Promise<unknown>)(
           endpoint,
