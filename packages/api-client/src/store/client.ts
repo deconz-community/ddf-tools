@@ -26,7 +26,7 @@ export function createStoreClient(options: StoreClientOptions): StoreClient {
       return { credentials: "include" };
     },
     async toError(response, { method, url }) {
-      const text = await response.text().catch(() => "");
+      const text = await response.text();
       let body: unknown;
       try {
         body = JSON.parse(text);

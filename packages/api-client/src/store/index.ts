@@ -3,6 +3,7 @@ export type {
   EndpointDefinition,
   EndpointMetadata,
   EndpointParams,
+  EndpointUrlParams,
   EndpointResult,
   HttpMethod,
   KnownParam,

@@ -3,6 +3,7 @@ import type {
   EndpointDefinition,
   EndpointParams,
   EndpointResult,
+  EndpointUrlParams,
   ParamDefinitions,
   ParamLocation,
 } from "./endpoint.js";
@@ -41,7 +42,9 @@ export type RequestArgs<E extends EndpointDefinition> =
     : [params: EndpointParams<E>, options?: RequestOptions];
 
 export type UrlArgs<E extends EndpointDefinition> =
-  {} extends EndpointParams<E> ? [params?: EndpointParams<E>] : [params: EndpointParams<E>];
+  {} extends EndpointUrlParams<E>
+    ? [params?: EndpointUrlParams<E>]
+    : [params: EndpointUrlParams<E>];
 
 export interface ApiClient<Options extends BaseClientOptions> {
   /** Calls an endpoint. Throws an `ApiError` on any failure. */
@@ -61,7 +64,10 @@ export interface TransportHooks<Options extends BaseClientOptions> {
   prepare(request: { method: string; headers: Headers; options: Options }): {
     credentials?: RequestCredentials;
   };
-  /** Turns a non-2xx response into an `ApiError`. */
+  /**
+   * Turns a non-2xx response into an `ApiError`. A failure while reading the
+   * body (abort, timeout, lost connection) becomes a `network` error.
+   */
   toError(response: Response, context: { method: string; url: string }): Promise<ApiError>;
 }
 
@@ -82,6 +88,8 @@ function paramsSchema(endpoint: EndpointDefinition, locations: ParamLocation[]):
   }
   return schema;
 }
+
+const ALL_LOCATIONS: ParamLocation[] = ["path", "query", "body", "form"];
 
 function trimTrailingSlashes(url: string): string {
   let end = url.length;
@@ -104,7 +112,16 @@ function validateParams(
       method: endpoint.method,
     });
   }
-  return parsed.data as Record<string, unknown>;
+  const values = parsed.data as Record<string, unknown>;
+  if (locations.length === ALL_LOCATIONS.length && endpoint.refine?.check(values) === false) {
+    throw new ApiError({
+      kind: "parse",
+      code: "invalid_params",
+      message: `Invalid parameters for ${endpoint.method} ${endpoint.path}: ${endpoint.refine.message}`,
+      method: endpoint.method,
+    });
+  }
+  return values;
 }
 
 function buildUrl(baseUrl: string, endpoint: EndpointDefinition, params: Record<string, unknown>) {
@@ -174,7 +191,7 @@ export function createApiClient<Options extends BaseClientOptions>(
     requestOptions: RequestOptions = {},
   ): Promise<unknown> {
     const options = current;
-    const values = validateParams(endpoint, params, ["path", "query", "body", "form"]);
+    const values = validateParams(endpoint, params, ALL_LOCATIONS);
     const method = endpoint.method;
     const url = buildUrl(options.baseUrl, endpoint, values);
     const headers = new Headers();
@@ -226,7 +243,15 @@ export function createApiClient<Options extends BaseClientOptions>(
       throw networkError(cause);
     }
 
-    if (!response.ok) throw await hooks.toError(response, { method, url });
+    if (!response.ok) {
+      let error: ApiError;
+      try {
+        error = await hooks.toError(response, { method, url });
+      } catch (cause) {
+        throw networkError(cause);
+      }
+      throw error;
+    }
 
     const kind = endpoint.response.type;
     if (kind === "empty") {

@@ -69,6 +69,11 @@ export interface EndpointDefinition<
   description: string;
   category: string;
   params: Params;
+  /**
+   * A rule on the parameters as a whole, checked before the request after each
+   * parameter is valid (for example "at least one field").
+   */
+  refine?: { check(params: ParamsOf<Params>): boolean; message: string };
   response: Response;
 }
 
@@ -85,11 +90,22 @@ type OptionalKeys<P extends ParamDefinitions> = {
   [K in keyof P]: undefined extends InputOf<P[K]> ? K : never;
 }[keyof P];
 
-/** The parameters accepted by `client.request(endpoint, params)`. */
-export type EndpointParams<E extends EndpointDefinition> = Simplify<
-  { [K in Exclude<keyof E["params"], OptionalKeys<E["params"]>>]: InputOf<E["params"][K]> } & {
-    [K in OptionalKeys<E["params"]>]?: InputOf<E["params"][K]>;
+type ParamsOf<P extends ParamDefinitions> = Simplify<
+  { [K in Exclude<keyof P, OptionalKeys<P>>]: InputOf<P[K]> } & {
+    [K in OptionalKeys<P>]?: InputOf<P[K]>;
   }
+>;
+
+type ParamsIn<P extends ParamDefinitions, L extends ParamLocation> = {
+  [K in keyof P as P[K]["in"] extends L ? K : never]: P[K];
+};
+
+/** The parameters accepted by `client.request(endpoint, params)`. */
+export type EndpointParams<E extends EndpointDefinition> = ParamsOf<E["params"]>;
+
+/** The parameters accepted by `client.url(endpoint, params)`: path and query only. */
+export type EndpointUrlParams<E extends EndpointDefinition> = ParamsOf<
+  ParamsIn<E["params"], "path" | "query">
 >;
 
 /** What `client.request(endpoint, params)` resolves to. */

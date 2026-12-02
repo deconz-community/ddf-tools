@@ -40,5 +40,9 @@ export const update = defineEndpoint({
       description: "The private signing key, in hexadecimal, used by the store to sign uploads.",
     },
   },
+  refine: {
+    check: (params) => Object.values(params).some((value) => value !== undefined),
+    message: "Give at least one field to update.",
+  },
   response: { type: "json", schema: accountSchema },
 });

@@ -5,6 +5,7 @@ import {
   bundle,
   createStoreClient,
   type ResponseMismatch,
+  uuid,
 } from "../src/store/index.js";
 import { recordingFetch, storeUrl } from "./support/store.js";
 
@@ -201,6 +202,50 @@ describe("store client transport", () => {
       client.options.token = "changed";
     }).toThrow(TypeError);
     expect(client.options.token).toBe("ddf_new");
+  });
+
+  it("builds URLs from path and query parameters only", () => {
+    const client = createStoreClient({ baseUrl: storeUrl });
+
+    expect(client.url(bundle.sign, { id: "one" })).toBe(`${storeUrl}/v1/bundles/one/signatures`);
+    expect(client.url(uuid.generate)).toBe(`${storeUrl}/v1/ddf-uuids`);
+    // @ts-expect-error body parameters do not belong in a URL
+    expect(() => client.url(bundle.sign, { id: "one", state: "beta" })).toThrow(ApiError);
+  });
+
+  it("refuses an account update that changes nothing, before any request", async () => {
+    const { requests, fetch } = recordingFetch(() => Response.json({}));
+    const client = createStoreClient({ baseUrl: storeUrl, fetch });
+
+    await expect(client.request(account.update)).rejects.toMatchObject({
+      kind: "parse",
+      code: "invalid_params",
+    });
+    await expect(client.request(account.update, { username: undefined })).rejects.toMatchObject({
+      code: "invalid_params",
+    });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("throws a network ApiError coded aborted when the caller aborts while an error body streams", async () => {
+    const controller = new AbortController();
+    const client = createStoreClient({
+      baseUrl: storeUrl,
+      fetch: async (_input, init) => {
+        const body = new ReadableStream({
+          start(stream) {
+            stream.enqueue(new TextEncoder().encode('{"error":'));
+            init?.signal?.addEventListener("abort", () => stream.error(init.signal!.reason));
+          },
+        });
+        queueMicrotask(() => controller.abort());
+        return new Response(body, { status: 401 });
+      },
+    });
+
+    await expect(
+      client.request(account.get, undefined, { signal: controller.signal }),
+    ).rejects.toMatchObject({ kind: "network", code: "aborted" });
   });
 
   it("sends GET requests without the CSRF header", async () => {
