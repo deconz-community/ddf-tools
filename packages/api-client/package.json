@@ -50,7 +50,8 @@
   },
   "scripts": {
     "pack": "vp pack",
-    "test": "vp test run"
+    "test": "vp test run",
+    "record-fixtures": "node scripts/record-fixtures.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

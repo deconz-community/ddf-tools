@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import config from "../vite.config.ts";
 
 const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"));
 
@@ -23,5 +24,21 @@ describe("package manifest", () => {
   it("keeps zod as a runtime dependency and stays private until its 1.0.0", () => {
     expect(manifest.dependencies).toEqual({ zod: expect.stringMatching(/^\^4\./) });
     expect(manifest).toMatchObject({ private: true, version: "0.0.0" });
+  });
+});
+
+describe("test code", () => {
+  const published = JSON.stringify({ exports: manifest.exports, files: manifest.files });
+
+  it("keeps the fake plugin and record-fixtures out of the exports and published files", () => {
+    expect(published).not.toMatch(/test|scripts|testing|fixture/);
+    expect(Object.keys(manifest.exports)).not.toContain("./testing");
+  });
+
+  it("only packs entries from src", () => {
+    const pack = config.pack as { entry?: Record<string, string> } | undefined;
+    const entries = Object.values(pack?.entry ?? {});
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) expect(entry).toMatch(/^src\//);
   });
 });

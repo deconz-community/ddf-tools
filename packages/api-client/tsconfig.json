@@ -11,7 +11,8 @@
     "types": ["node"],
     "paths": {
       "@deconz-community/ddf-bundler": ["../bundler/index.ts"]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "scripts"]
 }
