@@ -544,9 +544,6 @@ importers:
       '@deconz-community/ddf-validator':
         specifier: workspace:^
         version: link:../validator
-      '@deconz-community/store-api-client':
-        specifier: workspace:^
-        version: link:../store-api-client
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
@@ -578,6 +575,9 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0(zod@4.6.7)
     devDependencies:
+      '@deconz-community/api-client':
+        specifier: workspace:*
+        version: link:../api-client
       '@types/node':
         specifier: ^24.1.0
         version: 24.19.2

@@ -46,7 +46,6 @@
     "@commander-js/extra-typings": "^15.1.0",
     "@deconz-community/ddf-bundler": "workspace:^",
     "@deconz-community/ddf-validator": "workspace:^",
-    "@deconz-community/store-api-client": "workspace:^",
     "@noble/hashes": "^2.4.0",
     "base64-js": "^1.5.1",
     "chalk": "^6.0.1",
@@ -59,6 +58,7 @@
     "zod-validation-error": "^5.0.0"
   },
   "devDependencies": {
+    "@deconz-community/api-client": "workspace:*",
     "@types/node": "^24.1.0",
     "ts-node": "^10.9.2",
     "typescript": "^7.0.2",
