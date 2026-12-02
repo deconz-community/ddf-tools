@@ -6,6 +6,7 @@ export const get = defineEndpoint({
   // Served at the store's root, outside the versioned API.
   path: "/health",
   category: "Health",
+  destructive: false,
   description: "Check that the store is up and can reach its database.",
   params: {},
   response: { type: "json", schema: z.object({ status: z.enum(["healthy", "unhealthy"]) }) },

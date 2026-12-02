@@ -9,6 +9,8 @@ export const list = defineEndpoint({
   method: "GET",
   path: "/v1/me/tokens",
   category,
+  destructive: false,
+  internal: true,
   description: "List the signed-in account's store tokens, newest first, without their secrets.",
   params: {},
   response: { type: "json", schema: z.object({ items: z.array(storeTokenSchema) }) },
@@ -18,6 +20,8 @@ export const create = defineEndpoint({
   method: "POST",
   path: "/v1/me/tokens",
   category,
+  destructive: false,
+  internal: true,
   description: "Create a store token. Its secret is returned only once.",
   params: {
     name: {
@@ -34,6 +38,8 @@ const remove = defineEndpoint({
   method: "DELETE",
   path: "/v1/me/tokens/:id",
   category,
+  destructive: false,
+  internal: true,
   description: "Revoke a store token.",
   params: {
     id: {

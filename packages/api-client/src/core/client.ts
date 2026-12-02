@@ -126,8 +126,9 @@ function validateParams(
 
 function buildUrl(baseUrl: string, endpoint: EndpointDefinition, params: Record<string, unknown>) {
   const definitions = endpoint.params as ParamDefinitions;
-  const path = endpoint.path.replace(/:([A-Za-z_]\w*)/g, (_, name: string) =>
-    encodeURIComponent(String(params[name])),
+  // A `:name` that is not a declared path parameter (a MAC in a raw path) stays as written.
+  const path = endpoint.path.replace(/:([A-Za-z_]\w*)/g, (match, name: string) =>
+    definitions[name]?.in === "path" ? encodeURIComponent(String(params[name])) : match,
   );
   const url = new URL(`${trimTrailingSlashes(baseUrl)}${path}`);
   for (const [name, param] of Object.entries(definitions)) {
