@@ -111,7 +111,10 @@ export type EndpointUrlParams<E extends EndpointDefinition> = ParamsOf<
   ParamsIn<E["params"], "path" | "query">
 >;
 
-/** What `client.request(endpoint, params)` resolves to. */
+/**
+ * What `client.request(endpoint, params)` resolves to. A `blob` response is a
+ * `File` when the server names it (`Content-Disposition`), a plain `Blob` otherwise.
+ */
 export type EndpointResult<E extends EndpointDefinition> = E["response"] extends {
   type: "json";
   schema: infer Schema extends z.ZodType;

@@ -67,6 +67,29 @@ describe("store bundle endpoints", () => {
     expect(Buffer.from(await blob.arrayBuffer()).equals(content)).toBe(true);
   });
 
+  it("names the downloaded file after the store's Content-Disposition", async () => {
+    const { fetch, seedBundle } = inMemoryStore();
+    const { id } = seedBundle({ id: "abcdef0123456789", product: "Starkvind Air" });
+    const client = createStoreClient({ baseUrl: storeUrl, fetch });
+
+    const file = await client.request(bundle.download, { id });
+
+    expect(file).toBeInstanceOf(File);
+    expect((file as File).name).toBe("starkvind-air-0123456789.ddb");
+  });
+
+  it("keeps a plain Blob when the response names no file", async () => {
+    const client = createStoreClient({
+      baseUrl: storeUrl,
+      fetch: async () => new Response(new Uint8Array([1, 2])),
+    });
+
+    const blob = await client.request(bundle.download, { id: "x" });
+
+    expect(blob).not.toBeInstanceOf(File);
+    expect(blob.size).toBe(2);
+  });
+
   it("gives the download URL of a bundle without calling the store", () => {
     const client = createStoreClient({ baseUrl: "https://store.example/", fetch: undefined });
 
