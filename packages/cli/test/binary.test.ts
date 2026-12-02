@@ -26,6 +26,23 @@ beforeAll(async () => {
     response.setHeader("Content-Type", "application/json");
     if (request.url === "/health") {
       response.end(JSON.stringify({ status: "healthy" }));
+    } else if (request.url === "/v1/me" && request.headers.authorization === "Bearer ddf_binary") {
+      response.end(
+        JSON.stringify({
+          id: "u1",
+          email: "binary@example.com",
+          username: "binary",
+          public_key: null,
+          private_key: "secret-key",
+          is_contributor: false,
+          email_verified: true,
+          date_created: "2026-01-01T00:00:00.000Z",
+          last_login: null,
+        }),
+      );
+    } else if (request.url === "/v1/me") {
+      response.statusCode = 401;
+      response.end(JSON.stringify({ error: { code: "unauthenticated", message: "Sign in." } }));
     } else {
       response.statusCode = 404;
       response.end(JSON.stringify({ error: { code: "bundle_not_found", message: "Not found." } }));
@@ -40,9 +57,9 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((done) => (server ? server.close(() => done()) : done())));
 
 /** Runs the built `ddf-tools` in a child process, with a throwaway home and config. */
-function ddfTools(args: string[]) {
+function ddfTools(args: string[], stdin = "") {
   return new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
-    execFile(
+    const child = execFile(
       process.execPath,
       [binary, ...args],
       {
@@ -56,6 +73,7 @@ function ddfTools(args: string[]) {
       },
       (error, stdout, stderr) => done({ code: error ? Number(error.code) : 0, stdout, stderr }),
     );
+    child.stdin?.end(stdin);
   });
 }
 
@@ -81,6 +99,24 @@ describe("built ddf-tools binary", { timeout: 30_000 }, () => {
 
     expect(result.code).toBe(5);
     expect(result.stdout).toBe("");
+  });
+
+  it("saves a store account from stdin, then uses it and masks its private key", async () => {
+    const interactive = await ddfTools(["auth", "login", "--store", "--url", storeUrl, "--json"]);
+    const login = await ddfTools(
+      ["auth", "login", "--store", "--token-stdin", "--url", storeUrl],
+      "ddf_binary\n",
+    );
+    const token = await ddfTools(["auth", "token", "--store"]);
+    const account = await ddfTools(["store", "account", "get", "--json"]);
+
+    expect(interactive.code).toBe(2);
+    expect(login.code, login.stderr).toBe(0);
+    expect(token).toEqual({ code: 0, stdout: "ddf_binary\n", stderr: "" });
+    expect(JSON.parse(account.stdout)).toMatchObject({
+      username: "binary",
+      private_key: "********",
+    });
   });
 
   it("prints the catalogue and saves settings under XDG_CONFIG_HOME", async () => {

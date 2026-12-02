@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
 import { Command as TypedCommand } from "@commander-js/extra-typings";
 import { CommanderError, type Command } from "commander";
+import { authCommand } from "./auth/command";
+import { storeAuthTarget } from "./auth/store";
 import { bulkCommand } from "./bulk";
 import { bundleCommand } from "./bundle";
 import { describeCommand } from "./core/catalogue";
@@ -40,7 +42,7 @@ export function createProgram(context: CliContext): Command {
   addOutputOptions(program as unknown as Command);
   addReadOnlyOption(program as unknown as Command);
 
-  const dependencies = { fetch: runtime.fetch, env: runtime.env };
+  const dependencies = { fetch: runtime.fetch, env: runtime.env, config: context.config };
   validateCommand(program);
   bundleCommand(program, dependencies);
   bulkCommand(program, dependencies);
@@ -50,6 +52,7 @@ export function createProgram(context: CliContext): Command {
     error: (message) => void runtime.stderr.write(`${message}\n`),
   });
   const root = program as unknown as Command;
+  root.addCommand(authCommand(context, [storeAuthTarget]));
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));
   return root;

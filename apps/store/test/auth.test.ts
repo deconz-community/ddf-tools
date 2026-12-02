@@ -260,12 +260,13 @@ describe("account registration and verification", () => {
       username: "Person",
     });
 
-    const noOrigin = await app.request("/v1/auth/register", {
+    // A request with neither an Origin nor the custom header could be a plain form post.
+    const noOriginNoHeader = await app.request("/v1/auth/register", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-store-request": "1" },
+      headers: { "content-type": "application/json" },
       body,
     });
-    expect(noOrigin.status).toBe(403);
+    expect(noOriginNoHeader.status).toBe(403);
     const untrustedOrigin = await app.request("/v1/auth/register", {
       method: "POST",
       headers: {

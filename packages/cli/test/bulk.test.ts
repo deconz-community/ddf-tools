@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import * as schema from "../../../apps/store/src/db/schema.js";
-import { bulkCommand } from "../src/bulk.js";
-import { captureOutput, createStoreWithAuthor, storeUrl } from "./support.js";
+import { bulkCommand, type BulkCommandDependencies } from "../src/bulk.js";
+import { openConfigFile } from "../src/core/config.js";
+import { captureOutput, createStoreWithAuthor, runCli, storeUrl } from "./support.js";
 
 const cleanups: Array<() => unknown> = [];
 
@@ -27,13 +28,14 @@ async function setup(files: Record<string, unknown>) {
   const output = captureOutput();
   cleanups.push(output.restore);
 
-  async function run(...args: string[]) {
+  async function runWith(dependencies: BulkCommandDependencies, ...args: string[]) {
     const command = new Command();
-    bulkCommand(command, { fetch: author.fetch });
+    bulkCommand(command, { fetch: author.fetch, env: {}, ...dependencies });
     await command.parseAsync(["node", "test", "bulk", "uuid", directory, ...args], {
       from: "node",
     });
   }
+  const run = (...args: string[]) => runWith({}, ...args);
 
   const read = async (name: string) =>
     JSON.parse(await readFile(join(directory, name), "utf8")) as { uuid?: string };
@@ -47,7 +49,7 @@ async function setup(files: Record<string, unknown>) {
   const lines = (stream: string[]) =>
     stream.map((line) => line.replaceAll(directory, "<dir>")).sort();
 
-  return { ...author, output, run, read, reservedUuids, lines };
+  return { ...author, output, run, runWith, read, reservedUuids, lines };
 }
 
 const ddf = (extra: Record<string, unknown> = {}) => ({
@@ -92,13 +94,45 @@ describe("bulk uuid", () => {
     expect(requests).toEqual([]);
   });
 
-  it("requires a store token", async () => {
-    const { run, requests, output } = await setup({ "first.json": ddf() });
+  it("calls the store without a token when none is known, and fails on its 401", async () => {
+    const { run, read, authorizations } = await setup({ "first.json": ddf() });
 
-    await run();
+    await expect(run()).rejects.toMatchObject({ name: "ApiError", status: 401 });
 
-    expect(output.stderr).toEqual(["You must provide both --store-url and --store-token"]);
-    expect(requests).toEqual([]);
+    expect(authorizations).toEqual([null]);
+    expect((await read("first.json")).uuid).toBeUndefined();
+  });
+
+  it("finds the token in DDF_STORE_TOKEN", async () => {
+    const { secret, runWith, read, authorizations } = await setup({ "first.json": ddf() });
+
+    await runWith({ env: { DDF_STORE_URL: storeUrl, DDF_STORE_TOKEN: secret } });
+
+    expect((await read("first.json")).uuid).toBeDefined();
+    expect(authorizations).toEqual([`Bearer ${secret}`]);
+  });
+
+  it("finds the token in the saved store account, and prefers --store-token", async () => {
+    const { secret, fetch, runWith, read, authorizations, requests } = await setup({
+      "first.json": ddf(),
+    });
+    const login = await runCli(["auth", "login", "--store", "--token-stdin", "--url", storeUrl], {
+      fetch,
+      stdin: secret,
+    });
+    const config = openConfigFile(login.configDir);
+    authorizations.splice(0);
+
+    // --store-token keeps its behaviour: the saved accounts are not consulted, not even their URL.
+    await expect(runWith({ config }, "--store-token", "wrong-token")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 401,
+    });
+    expect(requests.at(-1)?.host).toBe("ddf.cryonet.io");
+    await runWith({ config });
+
+    expect(authorizations).toEqual(["Bearer wrong-token", `Bearer ${secret}`]);
+    expect((await read("first.json")).uuid).toBeDefined();
   });
 
   it("fails with the ApiError when the store rejects the token", async () => {

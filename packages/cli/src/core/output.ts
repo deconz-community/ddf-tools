@@ -118,3 +118,8 @@ export function writeFailure(runtime: CliRuntime, format: OutputFormat, failure:
 export function writeNotice(runtime: CliRuntime, message: string) {
   runtime.stderr.write(`${message}\n`);
 }
+
+/** A warning for the human, on stderr. */
+export function writeWarning(runtime: CliRuntime, message: string) {
+  writeNotice(runtime, `Warning: ${message}`);
+}

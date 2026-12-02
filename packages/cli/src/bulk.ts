@@ -7,12 +7,17 @@ import { setJSONUuid } from "@deconz-community/ddf-bundler";
 import { createStoreClient, uuid } from "@deconz-community/api-client/store";
 import glob from "fast-glob";
 import { z } from "zod";
+import type { ConfigFile } from "./core/config";
 import { assertWritable } from "./core/context";
-import { resolveStoreUrl } from "./store/url";
+import { readStoreAccounts } from "./store/accounts";
+import { resolveStoreTarget } from "./store/target";
+import { DEFAULT_STORE_URL } from "./store/url";
 
 export interface BulkCommandDependencies {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
+  /** Where saved store accounts are read from; none without it. */
+  config?: ConfigFile;
 }
 
 export function bulkCommand(root: Command = program, dependencies: BulkCommandDependencies = {}) {
@@ -28,22 +33,24 @@ export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDepen
     .argument("<path>", "Source DDF file / directory")
     .option(
       "-s, --store-url <url>",
-      "The store that generates the UUIDs (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+      `The store that generates the UUIDs (default: DDF_STORE_URL, then the default store account, then ${DEFAULT_STORE_URL})`,
     )
-    .option("--store-token <token>", "Authentication token")
+    .option(
+      "--store-token <token>",
+      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
+    )
     .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
     .action(async (input, options, self) => {
       const env = dependencies.env ?? process.env;
       // UUIDs are reserved on the store, which is a remote write.
       assertWritable(self as unknown as UntypedCommand, env, "reserve DDF UUIDs on the store");
-      const storeUrl = resolveStoreUrl(options.storeUrl, env);
-      const { storeToken } = options;
-
-      // #region Validate options
-      if (!storeUrl || !storeToken) {
-        console.error("You must provide both --store-url and --store-token");
-        return;
-      }
+      // The token is sent when one is known, never required before the call.
+      const { url: storeUrl, token: storeToken } = resolveStoreTarget({
+        url: options.storeUrl,
+        token: options.storeToken,
+        env,
+        accounts: await readStoreAccounts(dependencies.config),
+      });
 
       // Generate input file list
       const inputFiles: string[] = [];

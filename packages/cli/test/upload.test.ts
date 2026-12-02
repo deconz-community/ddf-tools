@@ -137,6 +137,30 @@ describe("CLI bundle upload", () => {
     expect(store.client.prepare("SELECT id FROM bundles").all()).toHaveLength(1);
   });
 
+  it("finds the token in DDF_STORE_TOKEN when --store-token is not given", async () => {
+    const { store, secret, privateKey } = setup();
+    const lines: string[] = [];
+    const authorizations: Array<string | null> = [];
+    const command = new Command();
+    const signed = await signedFixture(privateKey);
+    registerUploadCommands(command, {
+      env: { DDF_STORE_URL: "http://store.test", DDF_STORE_TOKEN: secret },
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        authorizations.push(request.headers.get("authorization"));
+        return store.app.fetch(request);
+      }) as typeof fetch,
+      readFile: async () => new Uint8Array(await signed.arrayBuffer()),
+      out: (line) => lines.push(line),
+      error: (line) => lines.push(line),
+    });
+
+    await command.parseAsync(["node", "test", "upload", fixture], { from: "node" });
+
+    expect(authorizations).toEqual([`Bearer ${secret}`]);
+    expect(lines.join("\n")).toContain("uploaded successfully");
+  });
+
   it("reports a failure through runCli's exit code and streams, not the process", async () => {
     for (const args of [
       ["upload", "missing.ddb", "--store-token", "t"],

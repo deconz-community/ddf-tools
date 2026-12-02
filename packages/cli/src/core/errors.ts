@@ -21,10 +21,11 @@ export type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
  * Where a failure comes from: the `ApiError` kinds, plus the CLI's own
  * - `usage`: bad arguments or flags;
  * - `policy`: refused by `--read-only`;
+ * - `auth`: no credentials where some are needed;
  * - `config`: the config file cannot be read or written;
  * - `internal`: anything unexpected.
  */
-export type FailureKind = ApiError["kind"] | "usage" | "policy" | "config" | "internal";
+export type FailureKind = ApiError["kind"] | "usage" | "policy" | "auth" | "config" | "internal";
 
 /** What a failed command reports, on stderr and through its exit code. */
 export interface Failure {
@@ -143,4 +144,28 @@ export function toFailure(error: unknown, hints: ErrorHints = {}): Failure {
     message: error instanceof Error ? error.message : String(error),
     hint: null,
   };
+}
+
+/** The `CliError` that reports `failure` as it is. */
+export function failureError(failure: Failure): CliError {
+  return new CliError({
+    exitCode: failure.exitCode,
+    kind: failure.kind,
+    code: failure.code ?? undefined,
+    message: failure.message,
+    hint: failure.hint ?? undefined,
+  });
+}
+
+/**
+ * Runs a command body and rethrows any failure as a `CliError` that carries
+ * `hints`, so the program reports it with the right exit code and next action.
+ */
+export async function rethrowWithHints(hints: ErrorHints | undefined, run: () => Promise<void>) {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw failureError(toFailure(error, hints));
+  }
 }

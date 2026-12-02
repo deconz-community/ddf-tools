@@ -27,8 +27,8 @@ describe("--help --json", () => {
     const store = await catalogue(["store"]);
 
     expect(store.aliases).toBeUndefined();
-    expect(names(store)).toEqual(["bundle", "health", "user", "api"]);
-    expect(store.commands?.[0]).toEqual({
+    expect(names(store)).toEqual(["account", "bundle", "health", "user", "uuid", "api"]);
+    expect(store.commands?.[1]).toEqual({
       name: "bundle",
       command: "ddf-tools store bundle",
       description: "Bundles",
@@ -40,6 +40,9 @@ describe("--help --json", () => {
         }),
         expect.objectContaining({ name: "get", destructive: false }),
         expect.objectContaining({ name: "versions", destructive: false }),
+        expect.objectContaining({ name: "download", destructive: false }),
+        expect.objectContaining({ name: "sign", destructive: false }),
+        expect.objectContaining({ name: "deprecate", destructive: true }),
       ],
     });
   });

@@ -90,7 +90,7 @@ Upload the DDFs to the DDF server.
 
 ##### -s, --store-url <url>
 
-The url of the DDF server to upload the DDFs to. Defaults to `DDF_STORE_URL`, then the global DDF server at https://ddf.cryonet.io.
+The url of the DDF server to upload the DDFs to. Defaults to `DDF_STORE_URL`, then the default store account (`auth login --store`), then the global DDF server at https://ddf.cryonet.io.
 
 ##### --read-only
 
@@ -98,7 +98,9 @@ Refuse `--upload` (also `DDF_READ_ONLY=1`).
 
 ##### --store-token <token>
 
-The token to authenticate with the DDF server.
+The store token to authenticate with the DDF server. Without it, the CLI uses `DDF_STORE_TOKEN`,
+then the store account saved by `ddf-tools auth login --store`, and uploads anonymously when none is
+known. When it is given, the saved accounts are not consulted, not even for the URL.
 
 ##### --store-bundle-status <status>
 
@@ -135,27 +137,75 @@ The uuid operation will generate a new UUID for each DDF file in the given direc
 Limited to 100 files at a time.
 
 ```bash
-ddf-tools bulk uuid --store-token <token> ./devices/
+ddf-tools bulk uuid ./devices/
 ```
+
+Like `bundle --upload` and `upload`, it sends `--store-token`, else `DDF_STORE_TOKEN`, else the saved
+store account.
 
 `bulk uuid` also accepts `-s, --store-url` and is refused by `--read-only` or `DDF_READ_ONLY=1`,
 because it reserves UUIDs on the store.
 
+#### Store accounts
+
+`ddf-tools auth … --store` manages store accounts, one per store URL, with a default one. They are
+saved in `config.json` (mode 0600), which keeps only the store token, never the password.
+
+```bash
+ddf-tools auth login --store                     # email and password, on a terminal
+ddf-tools auth login --store --url https://store.example
+echo "$TOKEN" | ddf-tools auth login --store --token-stdin
+ddf-tools auth list --store                      # no network call
+ddf-tools auth status --store --json             # checks every account online
+ddf-tools auth switch --store --url https://store.example
+ddf-tools auth logout --store                    # local only: revoke the token in the web interface
+ddf-tools auth token --store                     # prints the token on stdout
+```
+
+- `login` with an email and a password opens a session, creates a token named
+  `ddf-tools CLI on <hostname>`, then closes the session. Without a terminal, use `--token-stdin`.
+- No secret is ever accepted as an argument.
+- In CI, `DDF_STORE_URL` and `DDF_STORE_TOKEN` are enough and nothing is written to disk. When
+  `DDF_STORE_TOKEN` is set, it wins over the saved account: `switch` and `logout` refuse to act on
+  the store it applies to, and `login` warns.
+- The default account is the one `store` commands use without flags: the `DDF_STORE_TOKEN` one, else
+  the account saved for `DDF_STORE_URL`, else the saved default. Logging out of the saved default
+  leaves no default until `auth switch`.
+- `auth status` exits non-zero only when the default account is invalid (3) or unreachable (5); with
+  no account at all, it exits 0.
+- `--read-only` refuses `login` and `logout`.
+- `auth` without `--store` will manage gateway profiles; until then it asks for `--store`.
+
 #### Store
 
-`ddf-tools store <module> <command>` explores a DDF store without an account. The commands are
+`ddf-tools store <module> <command>` reads and publishes on a DDF store. The commands are
 generated from the store API client: `ddf-tools store --help` lists them.
 
 ```bash
 ddf-tools store bundle search --vendor IKEA
 ddf-tools store bundle get <id> --json
 ddf-tools store bundle versions <id>
+ddf-tools store bundle download <id> --out-file starkvind.ddb
+ddf-tools store bundle sign <id> --state beta
+ddf-tools store bundle deprecate <id> --message "Replaced by a newer DDF."
+ddf-tools store account get
+echo "$PRIVATE_KEY" | ddf-tools store account update --private-key-stdin
+ddf-tools store uuid generate --count 3
 ddf-tools store user find --public-key <key>
 ddf-tools store health get
 ```
 
 - `-s, --store-url <url>`, accepted anywhere after `store`, picks another store. Without it the
-  CLI uses `DDF_STORE_URL`, then https://ddf.cryonet.io.
+  CLI uses `DDF_STORE_URL`, then the default store account, then https://ddf.cryonet.io.
+- The token (`DDF_STORE_TOKEN`, else the account saved for that URL) is sent when one is known and
+  never required before the call. A 401 or 403 exits with code 3.
+- Secret fields (`private_key`) are read only from stdin (`--private-key-stdin`), never from
+  `--body`, and masked as `********` in every output, `store api` included, unless `--show-secrets`.
+- `store bundle deprecate` is destructive: it asks for confirmation on a terminal, and needs
+  `--yes` otherwise, also through `store api bundle.deprecate`.
+- `store bundle download` saves the file under the name the store sends (else `<id>.ddb`) in the
+  current directory; `--out-file <path>` picks the path and `--out-file -` writes to stdout, never
+  to a terminal. `--json` prints `{ path, bytes }`.
 - `ddf-tools store api` reaches any endpoint and always prints JSON: a raw path relative to the
   store root (`store api GET /v1/bundles?vendor=IKEA`, `store api GET /health`) or a named
   endpoint (`store api bundle.get --param id=<id>`). `--body <json|@file|->` sends a JSON body;
@@ -190,8 +240,9 @@ options and the JSON Schema of `--body`).
 #### Read-only mode
 
 `--read-only` or `DDF_READ_ONLY=1` refuses every remote write with exit code 2 and
-`kind: "policy"`: non-GET `store api` calls, `bundle --upload`, `upload`, `bulk upload` and `bulk uuid`. It cannot be
-saved in the settings.
+`kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
+calls, `auth login`, `auth logout`, `bundle --upload`, `upload`, `bulk upload` and `bulk uuid`. It
+cannot be saved in the settings.
 
 #### Settings
 

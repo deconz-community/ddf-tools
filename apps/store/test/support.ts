@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { runMigrations } from "../src/db/database.js";
+import type { AccountOptions } from "../src/auth/accounts.js";
 import { createApp } from "../src/http/app.js";
 import * as schema from "../src/db/schema.js";
 
@@ -20,12 +21,12 @@ export interface SeedBundle {
   signatures?: Array<{ key: string; type: "system" | "user" }>;
 }
 
-export function createTestStore() {
+export function createTestStore(options: AccountOptions = {}) {
   const client = new Database(":memory:");
   client.pragma("foreign_keys = ON");
   const database = drizzle(client, { schema });
   runMigrations(database);
-  const app = createApp(database);
+  const app = createApp(database, options);
 
   function seedBundle(input: SeedBundle = {}) {
     const id = input.id ?? randomUUID();

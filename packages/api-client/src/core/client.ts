@@ -173,6 +173,26 @@ function buildBody(
   return undefined;
 }
 
+/**
+ * The file name of a `Content-Disposition` header (`filename*=UTF-8''…` first,
+ * then `filename=`), without any directory part.
+ */
+function fileNameOf(header: string | null): string | undefined {
+  if (!header) return undefined;
+  let name: string | undefined;
+  const extended = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (extended) {
+    try {
+      name = decodeURIComponent(extended[1]!.trim());
+    } catch {
+      name = undefined;
+    }
+  }
+  name ??= /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header)?.slice(1).find(Boolean)?.trim();
+  const base = name?.split(/[/\\]/).pop();
+  return base && base !== "." && base !== ".." ? base : undefined;
+}
+
 function warnMismatch(mismatch: ResponseMismatch) {
   console.warn(
     `[api-client] The response of ${mismatch.method} ${mismatch.url} does not match its schema.\n${z.prettifyError(new z.ZodError(mismatch.issues))}`,
@@ -260,11 +280,14 @@ export function createApiClient<Options extends BaseClientOptions>(
       return undefined;
     }
     if (kind === "blob") {
+      let blob: Blob;
       try {
-        return await response.blob();
+        blob = await response.blob();
       } catch (cause) {
         throw networkError(cause);
       }
+      const name = fileNameOf(response.headers.get("content-disposition"));
+      return name === undefined ? blob : new File([blob], name, { type: blob.type });
     }
 
     let text: string;
