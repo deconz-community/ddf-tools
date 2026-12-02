@@ -41,6 +41,11 @@ describe("--help --json", () => {
         expect.objectContaining({ name: "get", destructive: false }),
         expect.objectContaining({ name: "versions", destructive: false }),
         expect.objectContaining({ name: "download", destructive: false }),
+        expect.objectContaining({
+          name: "upload",
+          description: expect.stringContaining(".ddb"),
+          destructive: false,
+        }),
         expect.objectContaining({ name: "sign", destructive: false }),
         expect.objectContaining({ name: "deprecate", destructive: true }),
       ],

@@ -12,8 +12,9 @@ import {
 } from "@deconz-community/api-client/store";
 import { Option } from "commander";
 import type { ErrorHints } from "../core/errors";
-import type { EndpointGroup } from "../generator/group";
+import { invocation, type EndpointGroup, type Invocation } from "../generator/group";
 import { readStoreAccounts } from "./accounts";
+import { bundleUploadCommand } from "./bundle-upload";
 import { resolveStoreTarget, SIGN_IN_ADVICE } from "./target";
 import { DEFAULT_STORE_URL } from "./url";
 
@@ -48,24 +49,29 @@ export function openStoreClient(options: {
   });
 }
 
+/** The store client of one run: `-s`, `DDF_STORE_URL`, then the default account; its token if known. */
+async function connectStore({ option, env, fetch, warn, config }: Invocation) {
+  const target = resolveStoreTarget({
+    url: option<string>("storeUrl"),
+    env,
+    accounts: await readStoreAccounts(config),
+  });
+  return openStoreClient({ baseUrl: target.url, token: target.token, fetch, warn });
+}
+
 /**
  * `ddf-tools store`, generated from `@deconz-community/api-client/store`:
- * every endpoint that is not `internal`, except `bundle upload`, which takes
- * files and gets a hand-written command (#174). The token is sent when one is
- * known, and never required before the call.
+ * every endpoint that is not `internal`. `bundle upload` takes files, so a
+ * hand-written command replaces it. The token is sent when one is known, and
+ * never required before the call.
  */
 export const storeGroup: EndpointGroup = {
   name: "store",
   description: "Explore and publish on a DDF store.",
   modules: { account, auth, avatar, bundle, health, token, user, uuid },
   options: () => [storeUrlOption()],
-  connect: async ({ option, env, fetch, warn, config }) => {
-    const target = resolveStoreTarget({
-      url: option<string>("storeUrl"),
-      env,
-      accounts: await readStoreAccounts(config),
-    });
-    const client = openStoreClient({ baseUrl: target.url, token: target.token, fetch, warn });
+  connect: async (invocation) => {
+    const client = await connectStore(invocation);
     return {
       // `--raw` changes nothing here: the store client returns the response
       // as received, with no normalization to skip.
@@ -76,6 +82,16 @@ export const storeGroup: EndpointGroup = {
         ),
     };
   },
+  commands: [
+    {
+      module: "bundle",
+      create: (context) =>
+        bundleUploadCommand(context, {
+          connect: (command) => connectStore(invocation(command, context)),
+          hints: STORE_HINTS,
+        }),
+    },
+  ],
   fileName: (_endpoint, params) => `${String(params.id)}.ddb`,
   rawPathHelp:
     "relative to the store root, so include the /v1 prefix of the versioned API (GET /v1/bundles?vendor=IKEA); only /health has none.",

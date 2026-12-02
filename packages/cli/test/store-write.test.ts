@@ -27,23 +27,22 @@ function setup() {
 }
 
 describe("store group, authenticated commands", () => {
-  it("generates no store bundle upload command", async () => {
+  it("puts the hand-written store bundle upload in place of the generated one", async () => {
     const { cli } = setup();
 
     const bundle = (await cli(["store", "bundle", "--help", "--json"])).json() as {
       commands: Array<{ name: string }>;
     };
-    const result = await cli(["store", "bundle", "upload", "x.ddb", "--json"]);
 
-    expect(bundle.commands.map(({ name }) => name).sort()).toEqual([
-      "deprecate",
-      "download",
-      "get",
+    expect(bundle.commands.map(({ name }) => name)).toEqual([
       "search",
-      "sign",
+      "get",
       "versions",
+      "download",
+      "upload",
+      "sign",
+      "deprecate",
     ]);
-    expect(result.code).toBe(2);
   });
 
   it("gives code 3 and the auth login hint on a 401", async () => {

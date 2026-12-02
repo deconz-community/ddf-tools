@@ -7,6 +7,7 @@ import type { Command } from "commander";
 import { assertWritable } from "./core/context";
 import type { ConfigFile } from "./core/config";
 import { readStoreAccounts } from "./store/accounts";
+import { publishBundles } from "./store/publish";
 import { resolveStoreTarget } from "./store/target";
 import { DEFAULT_STORE_URL } from "./store/url";
 import {
@@ -17,12 +18,7 @@ import {
   sign,
 } from "@deconz-community/ddf-bundler";
 import { createValidator } from "@deconz-community/ddf-validator";
-import {
-  bundle as storeBundle,
-  createStoreClient,
-  uploadBundles,
-  type StoreUploadState,
-} from "@deconz-community/api-client/store";
+import { createStoreClient, type StoreUploadState } from "@deconz-community/api-client/store";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import chalk from "chalk";
 import glob from "fast-glob";
@@ -590,23 +586,24 @@ export function bundleCommand(
           const chunk = entries.slice(i, i + CHUNK_SIZE);
 
           try {
-            const { results } = await uploadBundles(
+            const results = await publishBundles(
               client,
-              chunk.map(([, { name, encoded }]) => ({ name, content: encoded })),
+              chunk.map(([, { name, encoded }]) => ({
+                file: name,
+                name,
+                load: async () => encoded,
+              })),
               storeBundleStatus as StoreUploadState,
             );
 
-            for (const [index, result] of results.entries()) {
-              const name = chunk[index]?.[1].name ?? result.file;
+            for (const result of results) {
               if (result.success) {
                 spinner.info(
-                  chalk.green(
-                    `[${name}] uploaded successfully at ${client.url(storeBundle.download, { id: result.id })}`,
-                  ),
+                  chalk.green(`[${result.file}] uploaded successfully at ${result.url}`),
                 );
               } else {
                 errorCount++;
-                log(chalk.red(`[${name}] failed to upload : ${result.error.message}`));
+                log(chalk.red(`[${result.file}] failed to upload : ${result.error.message}`));
               }
             }
           } catch (error) {

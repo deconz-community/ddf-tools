@@ -117,7 +117,8 @@ Enable debug mode.
 #### Store uploads
 
 Upload an existing DDB bundle or upload every `.ddb` file in a directory. Both commands
-report success or failure for each file; uploads default to the `alpha` state.
+report success or failure for each file; uploads default to the `alpha` state. They will be
+removed in 2.0.0: use `store bundle upload` (see [Store](#store)).
 
 ```bash
 ddf-tools upload ./output/device.ddb --store-url https://store.example --store-token <token>
@@ -186,6 +187,7 @@ ddf-tools store bundle search --vendor IKEA
 ddf-tools store bundle get <id> --json
 ddf-tools store bundle versions <id>
 ddf-tools store bundle download <id> --out-file starkvind.ddb
+ddf-tools store bundle upload starkvind.ddb dist/ --state beta
 ddf-tools store bundle sign <id> --state beta
 ddf-tools store bundle deprecate <id> --message "Replaced by a newer DDF."
 ddf-tools store account get
@@ -206,6 +208,14 @@ ddf-tools store health get
 - `store bundle download` saves the file under the name the store sends (else `<id>.ddb`) in the
   current directory; `--out-file <path>` picks the path and `--out-file -` writes to stdout, never
   to a terminal. `--json` prints `{ path, bytes }`.
+- `store bundle upload <paths…>` publishes `.ddb` files, and every `.ddb` of a directory
+  (recursively, sorted), at `--state alpha|beta|stable` (default `alpha`; beta and stable need a
+  contributor). A file the store refuses, such as `bundle_hash_already_exists` for a bundle already
+  published, does not stop the others. In human output, one line per uploaded file on stdout and
+  one per failure on stderr; `--json` prints
+  `{ "results": [{ file, success: true, id, url } | { file, success: false, error: { code, message } }] }`.
+  It exits 0 when every file is uploaded, 6 when only some are, 1 when none is. It replaces
+  `upload` and `bulk upload`, and takes no `--store-token`.
 - `ddf-tools store api` reaches any endpoint and always prints JSON: a raw path relative to the
   store root (`store api GET /v1/bundles?vendor=IKEA`, `store api GET /health`) or a named
   endpoint (`store api bundle.get --param id=<id>`). `--body <json|@file|->` sends a JSON body;
@@ -241,8 +251,8 @@ options and the JSON Schema of `--body`).
 
 `--read-only` or `DDF_READ_ONLY=1` refuses every remote write with exit code 2 and
 `kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
-calls, `auth login`, `auth logout`, `bundle --upload`, `upload`, `bulk upload` and `bulk uuid`. It
-cannot be saved in the settings.
+calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload`, `upload`,
+`bulk upload` and `bulk uuid`. It cannot be saved in the settings.
 
 #### Settings
 
