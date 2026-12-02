@@ -1,0 +1,67 @@
+{
+  "name": "@deconz-community/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed clients for the DDF store and deCONZ gateway APIs",
+  "keywords": [
+    "bundle",
+    "conbee",
+    "ddb",
+    "ddf",
+    "deconz",
+    "drezden"
+  ],
+  "homepage": "https://github.com/deconz-community/ddf-tools/tree/main/packages/api-client",
+  "bugs": {
+    "url": "https://github.com/deconz-community/ddf-tools/issues/"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Zehir",
+    "email": "zehir@zorim.fr",
+    "url": "https://github.com/Zehir"
+  },
+  "maintainers": [
+    {
+      "name": "Zehir",
+      "email": "zehir@zorim.fr",
+      "url": "https://github.com/Zehir"
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deconz-community/ddf-tools.git"
+  },
+  "funding": {
+    "type": "individual",
+    "url": "https://github.com/sponsors/Zehir"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "pack": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.18.0"
+}
