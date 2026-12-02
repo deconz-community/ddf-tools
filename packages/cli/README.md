@@ -8,6 +8,8 @@ A command line tool for working with DDFs.
 npm install -g @deconz-community/cli
 ```
 
+Agent skills teach coding agents to use this CLI: see [Agent skills](../../README.md#agent-skills).
+
 ## Usage
 
 ## With install
