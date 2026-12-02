@@ -2,4 +2,4 @@
 "@deconz-community/cli": major
 ---
 
-Passe sur `@deconz-community/api-client` : `bundle --upload` et `bulk uuid` parlent au store par `@deconz-community/api-client/store`, qui remplace `@deconz-community/store-api-client`. Les erreurs du store sont des `ApiError`.
+Move to `@deconz-community/api-client`: `bundle --upload` and `bulk uuid` talk to the store through `@deconz-community/api-client/store`, which replaces `@deconz-community/store-api-client`. Store errors are `ApiError`s.
