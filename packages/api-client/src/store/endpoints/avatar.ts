@@ -7,6 +7,8 @@ export const get = defineEndpoint({
   method: "GET",
   path: "/v1/avatars/:id",
   category,
+  destructive: false,
+  internal: true,
   description:
     "Download a user's avatar (PNG or JPEG). The URL is public: pass it to `client.url` to show the image.",
   params: {
@@ -24,6 +26,8 @@ export const upload = defineEndpoint({
   method: "POST",
   path: "/v1/me/avatar",
   category,
+  destructive: false,
+  internal: true,
   description:
     "Set the signed-in account's avatar: a square PNG or JPEG image. It replaces the previous one.",
   params: {
@@ -43,6 +47,8 @@ const remove = defineEndpoint({
   method: "DELETE",
   path: "/v1/me/avatar",
   category,
+  destructive: false,
+  internal: true,
   description: "Remove the signed-in account's avatar.",
   params: {},
   response: { type: "empty" },

@@ -8,20 +8,24 @@ import {
   uploadBundles,
   type StoreUploadState,
 } from "@deconz-community/api-client/store";
+import type { Command as BaseCommand } from "commander";
 import glob from "fast-glob";
+import { addReadOnlyOption, assertWritable } from "./core/context";
+import { CliError, ExitCode } from "./core/errors";
+import { resolveStoreUrl } from "./store/url";
 
-const defaultStoreUrl = "https://ddf.cryonet.io";
 const uploadBatchSize = 100;
 
 export interface UploadCommandDependencies {
   fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
   readFile?: (path: string) => Promise<Uint8Array>;
   out?: (message: string) => void;
   error?: (message: string) => void;
 }
 
 interface UploadOptions {
-  storeUrl: string;
+  storeUrl?: string;
   storeToken?: string;
   state: StoreUploadState;
 }
@@ -67,7 +71,7 @@ export async function uploadBundlePaths(
   }
 
   const client = createStoreClient({
-    baseUrl: options.storeUrl,
+    baseUrl: resolveStoreUrl(options.storeUrl, dependencies.env ?? process.env),
     token: options.storeToken,
     fetch: dependencies.fetch,
   });
@@ -115,9 +119,13 @@ export async function uploadBundlePaths(
 }
 
 function addUploadOptions(command: Command) {
+  addReadOnlyOption(command as unknown as BaseCommand);
   return command
     .argument("<path>", "DDB bundle file or directory")
-    .option("--store-url <url>", "Store API URL", defaultStoreUrl)
+    .option(
+      "--store-url <url>",
+      "Store API URL (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+    )
     .option("--store-token <token>", "Store API token")
     .option("--state <state>", "Upload state (alpha, beta, stable)", "alpha");
 }
@@ -126,18 +134,34 @@ export function registerUploadCommands(
   root: Command = program,
   dependencies: UploadCommandDependencies = {},
 ) {
+  const upload = async (
+    input: string,
+    options: Omit<UploadOptions, "state"> & { state: string },
+    recursive: boolean,
+    command: unknown,
+  ) => {
+    assertWritable(command as BaseCommand, dependencies.env ?? process.env, "upload bundles");
+    const result = await uploadBundlePaths(
+      input,
+      { ...options, state: options.state as StoreUploadState },
+      recursive,
+      dependencies,
+    );
+    if (result.failed > 0) {
+      throw new CliError({
+        exitCode: ExitCode.failure,
+        kind: "store",
+        code: "upload_failed",
+        message: `${result.failed} bundle${result.failed > 1 ? "s" : ""} not uploaded (${result.uploaded} uploaded).`,
+        hint: "See the messages above for each file.",
+      });
+    }
+  };
+
   const single = new Command("upload");
   addUploadOptions(single)
     .description("Upload one DDB bundle.")
-    .action(async (input, options) => {
-      const result = await uploadBundlePaths(
-        input,
-        { ...options, state: options.state as StoreUploadState },
-        false,
-        dependencies,
-      );
-      if (result.failed > 0) process.exitCode = 1;
-    });
+    .action((input, options, command) => upload(input, options, false, command));
   root.addCommand(single);
 
   let bulk = root.commands.find((command) => command.name() === "bulk") as Command | undefined;
@@ -149,14 +173,6 @@ export function registerUploadCommands(
   const bulkUpload = new Command("upload");
   addUploadOptions(bulkUpload)
     .description("Upload DDB bundles from a file or directory.")
-    .action(async (input, options) => {
-      const result = await uploadBundlePaths(
-        input,
-        { ...options, state: options.state as StoreUploadState },
-        true,
-        dependencies,
-      );
-      if (result.failed > 0) process.exitCode = 1;
-    });
+    .action((input, options, command) => upload(input, options, true, command));
   bulk.addCommand(bulkUpload);
 }

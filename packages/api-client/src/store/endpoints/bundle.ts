@@ -15,6 +15,7 @@ const bundleId = {
   schema: z.string().min(1),
   description: "The bundle's id on the store.",
   knownParam: "bundle/id",
+  resource: "bundle",
   sample: "0c5d1c3a-6a7e-4d0c-9a4a-3a4c3f1f9f0e",
 } as const;
 
@@ -25,6 +26,8 @@ export const search = defineEndpoint({
   method: "GET",
   path: "/v1/bundles",
   category,
+  destructive: false,
+  display: { columns: ["id", "vendor", "product", "version_deconz", "source_last_modified"] },
   description:
     "Search the latest bundle of each DDF. Text filters match a case-insensitive substring.",
   params: {
@@ -78,6 +81,7 @@ export const get = defineEndpoint({
   method: "GET",
   path: "/v1/bundles/:id",
   category,
+  destructive: false,
   description: "Get a bundle's details.",
   params: { id: bundleId },
   response: { type: "json", schema: bundleDetailSchema },
@@ -87,6 +91,8 @@ export const versions = defineEndpoint({
   method: "GET",
   path: "/v1/bundles/:id/versions",
   category,
+  destructive: false,
+  display: { columns: ["id", "vendor", "product", "version_deconz", "source_last_modified"] },
   description: "List every version of a bundle's DDF, newest first.",
   params: { id: bundleId },
   response: {
@@ -99,6 +105,7 @@ export const download = defineEndpoint({
   method: "GET",
   path: "/v1/bundles/:id/download",
   category,
+  destructive: false,
   description: "Download a bundle's `.ddb` file.",
   params: { id: bundleId },
   response: { type: "blob" },
@@ -108,6 +115,7 @@ export const upload = defineEndpoint({
   method: "POST",
   path: "/v1/bundles",
   category,
+  destructive: false,
   description:
     "Upload up to 100 bundles in one request. Each file gets its own result; use `uploadBundles` for larger batches.",
   params: {
@@ -138,6 +146,7 @@ export const sign = defineEndpoint({
   method: "POST",
   path: "/v1/bundles/:id/signatures",
   category,
+  destructive: false,
   description:
     "Set a bundle's state by adding the store's signature. `beta` and `stable` require a contributor.",
   params: {
@@ -163,6 +172,7 @@ export const deprecate = defineEndpoint({
   method: "POST",
   path: "/v1/bundles/:id/deprecate",
   category,
+  destructive: true,
   description:
     "Deprecate a bundle with a message of at least 10 characters, or clear its deprecation with `null`.",
   params: {

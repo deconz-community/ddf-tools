@@ -1,13 +1,18 @@
 import type { Command } from "@commander-js/extra-typings";
+import type { Command as UntypedCommand } from "commander";
+import process from "node:process";
 import fs from "node:fs/promises";
 import { program } from "@commander-js/extra-typings";
 import { setJSONUuid } from "@deconz-community/ddf-bundler";
 import { createStoreClient, uuid } from "@deconz-community/api-client/store";
 import glob from "fast-glob";
 import { z } from "zod";
+import { assertWritable } from "./core/context";
+import { resolveStoreUrl } from "./store/url";
 
 export interface BulkCommandDependencies {
   fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
 }
 
 export function bulkCommand(root: Command = program, dependencies: BulkCommandDependencies = {}) {
@@ -22,13 +27,17 @@ export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDepen
     .description("Add missing UUID on DDF file.")
     .argument("<path>", "Source DDF file / directory")
     .option(
-      "--store-url <url>",
-      "Use a custom store URL instead of the default",
-      "https://ddf.cryonet.io",
+      "-s, --store-url <url>",
+      "The store that generates the UUIDs (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
     )
     .option("--store-token <token>", "Authentication token")
-    .action(async (input, options) => {
-      const { storeUrl, storeToken } = options;
+    .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
+    .action(async (input, options, self) => {
+      const env = dependencies.env ?? process.env;
+      // UUIDs are reserved on the store, which is a remote write.
+      assertWritable(self as unknown as UntypedCommand, env, "reserve DDF UUIDs on the store");
+      const storeUrl = resolveStoreUrl(options.storeUrl, env);
+      const { storeToken } = options;
 
       // #region Validate options
       if (!storeUrl || !storeToken) {

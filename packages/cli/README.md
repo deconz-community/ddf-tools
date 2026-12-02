@@ -88,9 +88,13 @@ The private key to sign the DDFs with. If upload enabled your private key will b
 
 Upload the DDFs to the DDF server.
 
-##### --store-url <url>
+##### -s, --store-url <url>
 
-The url of the DDF server to upload the DDFs to. By default it's using the global DDF server at https://ddf.cryonet.io.
+The url of the DDF server to upload the DDFs to. Defaults to `DDF_STORE_URL`, then the global DDF server at https://ddf.cryonet.io.
+
+##### --read-only
+
+Refuse `--upload` (also `DDF_READ_ONLY=1`).
 
 ##### --store-token <token>
 
@@ -133,3 +137,70 @@ Limited to 100 files at a time.
 ```bash
 ddf-tools bulk uuid --store-token <token> ./devices/
 ```
+
+`bulk uuid` also accepts `-s, --store-url` and is refused by `--read-only` or `DDF_READ_ONLY=1`,
+because it reserves UUIDs on the store.
+
+#### Store
+
+`ddf-tools store <module> <command>` explores a DDF store without an account. The commands are
+generated from the store API client: `ddf-tools store --help` lists them.
+
+```bash
+ddf-tools store bundle search --vendor IKEA
+ddf-tools store bundle get <id> --json
+ddf-tools store bundle versions <id>
+ddf-tools store user find --public-key <key>
+ddf-tools store health get
+```
+
+- `-s, --store-url <url>`, accepted anywhere after `store`, picks another store. Without it the
+  CLI uses `DDF_STORE_URL`, then https://ddf.cryonet.io.
+- `ddf-tools store api` reaches any endpoint and always prints JSON: a raw path relative to the
+  store root (`store api GET /v1/bundles?vendor=IKEA`, `store api GET /health`) or a named
+  endpoint (`store api bundle.get --param id=<id>`). `--body <json|@file|->` sends a JSON body;
+  `--param` values are merged on top.
+
+#### Output, exit codes and errors
+
+`--output <human|json>` (or `--json`) chooses the format; if it is given at several levels, the
+one closest to the command wins. Without it the CLI uses `DDF_OUTPUT`, then the `output` setting,
+then `human`. stdout carries only the data; notices go to stderr.
+Colors are used only on a terminal, and never with `NO_COLOR`.
+
+| Code | Meaning                                 |
+| ---- | --------------------------------------- |
+| 0    | Success                                 |
+| 1    | Generic failure                         |
+| 2    | Usage: bad flags, validation, read-only |
+| 3    | Authentication                          |
+| 4    | Not found                               |
+| 5    | Network or timeout                      |
+| 6    | Partial success                         |
+
+In JSON, a failure is written to stderr as `{ "error": { kind, code, message, hint } }`.
+
+#### Catalogue
+
+`--help --json` prints a JSON description of any level, for scripts and agents:
+`ddf-tools --help --json`, `ddf-tools store --help --json` (modules and commands with
+`description` and `destructive`), `ddf-tools store bundle get --help --json` (positionals,
+options and the JSON Schema of `--body`).
+
+#### Read-only mode
+
+`--read-only` or `DDF_READ_ONLY=1` refuses every remote write with exit code 2 and
+`kind: "policy"`: non-GET `store api` calls, `bundle --upload`, `upload`, `bulk upload` and `bulk uuid`. It cannot be
+saved in the settings.
+
+#### Settings
+
+```bash
+ddf-tools settings set output json
+ddf-tools settings get output
+ddf-tools settings list
+```
+
+Settings live in `config.json`, in `$XDG_CONFIG_HOME/ddf-tools` (`~/.config/ddf-tools` by
+default) or `%APPDATA%\ddf-tools` on Windows, or in `DDF_TOOLS_CONFIG_DIR`. The file is created
+with mode 0600 in a 0700 directory.

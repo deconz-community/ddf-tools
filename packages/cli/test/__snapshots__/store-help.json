@@ -1,0 +1,101 @@
+{
+  "name": "store",
+  "command": "ddf-tools store",
+  "description": "Explore and publish on a DDF store.",
+  "commands": [
+    {
+      "name": "bundle",
+      "command": "ddf-tools store bundle",
+      "description": "Bundles",
+      "commands": [
+        {
+          "name": "search",
+          "command": "ddf-tools store bundle search",
+          "description": "Search the latest bundle of each DDF. Text filters match a case-insensitive substring.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools store bundle get",
+          "description": "Get a bundle's details.",
+          "destructive": false
+        },
+        {
+          "name": "versions",
+          "command": "ddf-tools store bundle versions",
+          "description": "List every version of a bundle's DDF, newest first.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "command": "ddf-tools store health",
+      "description": "Health",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools store health get",
+          "description": "Check that the store is up and can reach its database.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "user",
+      "command": "ddf-tools store user",
+      "description": "Users",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools store user get",
+          "description": "Get a store user's public profile.",
+          "destructive": false
+        },
+        {
+          "name": "find",
+          "command": "ddf-tools store user find",
+          "description": "Find the store user who owns a public signing key.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "api",
+      "command": "ddf-tools store api",
+      "description": "Call any endpoint: a raw path (`api GET <path>`) or a named endpoint (`api <module.key> --param k=v`). The output is always JSON.",
+      "destructive": false
+    }
+  ],
+  "options": [
+    {
+      "flags": "-s, --store-url <url>",
+      "name": "--store-url",
+      "short": "-s",
+      "description": "The store to talk to (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+      "type": "string"
+    },
+    {
+      "flags": "--output <format>",
+      "name": "--output",
+      "description": "Output format (default: DDF_OUTPUT, then settings, then human)",
+      "type": "string",
+      "choices": [
+        "human",
+        "json"
+      ]
+    },
+    {
+      "flags": "--json",
+      "name": "--json",
+      "description": "Shortcut for --output json",
+      "type": "boolean"
+    },
+    {
+      "flags": "--read-only",
+      "name": "--read-only",
+      "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
+      "type": "boolean"
+    }
+  ]
+}

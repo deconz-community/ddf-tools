@@ -10,6 +10,7 @@ export const get = defineEndpoint({
   method: "GET",
   path: "/v1/me",
   category,
+  destructive: false,
   description: "Get the signed-in store account, private signing key included.",
   params: {},
   response: { type: "json", schema: accountSchema },
@@ -19,6 +20,7 @@ export const update = defineEndpoint({
   method: "PATCH",
   path: "/v1/me",
   category,
+  destructive: false,
   description:
     "Update the signed-in store account. Only the given fields change; `null` clears a key.",
   params: {
@@ -38,6 +40,7 @@ export const update = defineEndpoint({
       in: "body",
       schema: signingKey,
       description: "The private signing key, in hexadecimal, used by the store to sign uploads.",
+      secret: true,
     },
   },
   refine: {

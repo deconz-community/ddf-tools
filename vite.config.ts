@@ -17,6 +17,8 @@ export default defineConfig({
       "lib/deconz-rest-plugin/**",
       "apps/toolbox/src/auto-imports.d.ts",
       "apps/toolbox/src/components.d.ts",
+      // Snapshots are written by the tests, byte for byte.
+      "**/__snapshots__/**",
     ],
   },
   lint: {

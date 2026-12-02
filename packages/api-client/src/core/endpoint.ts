@@ -49,8 +49,11 @@ export type ResponseDefinition =
  * consumers such as the CLI generator or the toolbox.
  */
 export interface EndpointMetadata {
-  /** Changes or deletes something that cannot be restored: ask before calling. */
-  destructive?: boolean;
+  /**
+   * Changes or deletes something that cannot be restored: ask before calling.
+   * Explicit on every endpoint, so a forgotten value cannot read as "safe".
+   */
+  destructive: boolean;
   /** How to show a result: the columns to print, in order. */
   display?: { columns: string[] };
   /** Kept out of generated interfaces (handled by a dedicated command or page). */

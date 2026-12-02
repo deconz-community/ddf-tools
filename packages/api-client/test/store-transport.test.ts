@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+import { defineEndpoint } from "../src/core/endpoint.js";
 import {
   ApiError,
   account,
@@ -211,6 +213,21 @@ describe("store client transport", () => {
     expect(client.url(uuid.generate)).toBe(`${storeUrl}/v1/ddf-uuids`);
     // @ts-expect-error body parameters do not belong in a URL
     expect(() => client.url(bundle.sign, { id: "one", state: "beta" })).toThrow(ApiError);
+  });
+
+  it("keeps a `:name` path segment that is not a declared parameter", () => {
+    const client = createStoreClient({ baseUrl: storeUrl });
+    const literal = defineEndpoint({
+      method: "GET",
+      path: "/devices/00:aa:bb/:id",
+      category: "Test",
+      destructive: false,
+      description: "A path with colons that are not parameters.",
+      params: { id: { in: "path", schema: z.string(), description: "An id." } },
+      response: { type: "empty" },
+    });
+
+    expect(client.url(literal, { id: "x" })).toBe(`${storeUrl}/devices/00:aa:bb/x`);
   });
 
   it("refuses an account update that changes nothing, before any request", async () => {

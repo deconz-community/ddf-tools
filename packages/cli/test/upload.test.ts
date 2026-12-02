@@ -8,6 +8,7 @@ import { decode, encode, sign } from "../../bundler/index.js";
 import { createTestStore } from "../../../apps/store/test/support.js";
 import * as schema from "../../../apps/store/src/db/schema.js";
 import { registerUploadCommands } from "../src/upload.js";
+import { runCli } from "./support.js";
 
 const stores: Array<ReturnType<typeof createTestStore>> = [];
 const fixture = resolve(import.meta.dirname, "../../bundler/test/ddb/starkvind_air_purifier.ddb");
@@ -134,5 +135,19 @@ describe("CLI bundle upload", () => {
 
     expect(lines.join("\n")).toContain("starkvind_air_purifier.ddb uploaded successfully");
     expect(store.client.prepare("SELECT id FROM bundles").all()).toHaveLength(1);
+  });
+
+  it("reports a failure through runCli's exit code and streams, not the process", async () => {
+    for (const args of [
+      ["upload", "missing.ddb", "--store-token", "t"],
+      ["bulk", "upload", "missing", "--store-token", "t"],
+    ]) {
+      const before = process.exitCode;
+      const result = await runCli(args);
+
+      expect(result.code, args.join(" ")).toBe(1);
+      expect(result.stderr, args.join(" ")).toContain("Input does not exist: missing");
+      expect(process.exitCode).toBe(before);
+    }
   });
 });
