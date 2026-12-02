@@ -1,34 +1,31 @@
 import {
+  account,
+  avatar,
+  bundle,
   createStoreClient,
-  deprecateBundle,
-  downloadBundle,
-  getBundle as fetchStoreBundle,
-  getBundleVersions as fetchStoreBundleVersions,
-  searchBundles,
-  signBundle,
+  token,
   uploadBundles,
-  type BundleDetail,
-  type BundleSignatureState,
-  type BundleSignatureResult,
-  type BundleDeprecationResult,
-  type BundleVersionsResult,
-  type StoreBundleUploadResult,
-  type StoreUploadState,
-  type SearchBundlesResult,
+  user,
+  type EndpointParams,
+  type EndpointResult,
+  type StoreBundleFile,
   type StoreClient,
-} from "@deconz-community/store-api-client";
+  type StoreUploadState,
+} from "@deconz-community/api-client/store";
 
-export type {
-  BundleDetail,
-  BundleDeprecationResult,
-  BundleSignatureResult,
-  BundleSignatureState,
-  BundleVersionsResult,
-  SearchBundlesResult,
-  StoreBundleUploadResult,
-  StoreClient,
-  StoreUploadState,
-};
+export type { StoreClient, StoreUploadState };
+
+export type SearchBundlesResult = EndpointResult<typeof bundle.search>;
+export type BundleDetail = EndpointResult<typeof bundle.get>;
+export type BundleVersionsResult = EndpointResult<typeof bundle.versions>;
+export type BundleSignatureState = EndpointParams<typeof bundle.sign>["state"];
+export type BundleSignatureResult = EndpointResult<typeof bundle.sign>;
+export type BundleDeprecationResult = EndpointResult<typeof bundle.deprecate>;
+export type StoreBundleUploadResult = Awaited<ReturnType<typeof uploadBundles>>;
+export type StoreProfile = EndpointResult<typeof account.get>;
+export type PublicStoreUser = EndpointResult<typeof user.get>;
+export type StoreToken = EndpointResult<typeof token.list>["items"][number];
+export type CreatedStoreToken = EndpointResult<typeof token.create>;
 
 export interface StoreBundleSearchFilters {
   page?: number;
@@ -41,39 +38,42 @@ export interface StoreBundleSearchFilters {
   showDeprecated?: boolean;
 }
 
-export function createToolboxStoreClient(url: string, fetchImpl?: typeof fetch): StoreClient {
-  return createStoreClient({ url, fetch: fetchImpl });
+/**
+ * A client for the toolbox. Without a token it relies on the browser's session
+ * cookie; with one it sends `Authorization: Bearer` and no cookie.
+ */
+export function createToolboxStoreClient(
+  baseUrl: string,
+  fetchImpl?: typeof fetch,
+  storeToken?: string,
+): StoreClient {
+  return createStoreClient({ baseUrl, fetch: fetchImpl, token: storeToken });
 }
 
 export function searchStoreBundles(client: StoreClient, filters: StoreBundleSearchFilters) {
-  const { page, limit, vendor, product, manufacturer, model, hasKey, showDeprecated } = filters;
-  return searchBundles(client, {
-    page: page === undefined ? undefined : String(page),
-    limit: limit === undefined ? undefined : String(limit),
-    vendor,
-    product,
-    manufacturer,
-    model,
+  const { hasKey, showDeprecated, ...rest } = filters;
+  return client.request(bundle.search, {
+    ...rest,
     has_key: hasKey,
-    show_deprecated: showDeprecated === undefined ? undefined : showDeprecated ? "true" : "false",
+    show_deprecated: showDeprecated,
   });
 }
 
 export function downloadStoreBundle(client: StoreClient, bundleId: string) {
-  return downloadBundle(client, bundleId);
+  return client.request(bundle.download, { id: bundleId });
 }
 
 export function getStoreBundle(client: StoreClient, bundleId: string) {
-  return fetchStoreBundle(client, bundleId);
+  return client.request(bundle.get, { id: bundleId });
 }
 
 export function getStoreBundleVersions(client: StoreClient, bundleId: string) {
-  return fetchStoreBundleVersions(client, bundleId);
+  return client.request(bundle.versions, { id: bundleId });
 }
 
 export function uploadStoreBundles(
   client: StoreClient,
-  files: Array<{ name: string; content: Blob }>,
+  files: StoreBundleFile[],
   state: StoreUploadState = "alpha",
 ) {
   return uploadBundles(client, files, state);
@@ -84,7 +84,7 @@ export function signStoreBundle(
   bundleId: string,
   state: BundleSignatureState,
 ): Promise<BundleSignatureResult> {
-  return signBundle(client, bundleId, state);
+  return client.request(bundle.sign, { id: bundleId, state });
 }
 
 export function deprecateStoreBundle(
@@ -92,9 +92,14 @@ export function deprecateStoreBundle(
   bundleId: string,
   message: string | null,
 ): Promise<BundleDeprecationResult> {
-  return deprecateBundle(client, bundleId, message);
+  return client.request(bundle.deprecate, { id: bundleId, message });
 }
 
-export function storeBundleDownloadUrl(storeUrl: string, bundleId: string) {
-  return new URL("v1/bundles/" + encodeURIComponent(bundleId) + "/download", storeUrl).toString();
+export function storeBundleDownloadUrl(client: StoreClient, bundleId: string) {
+  return client.url(bundle.download, { id: bundleId });
+}
+
+/** The public URL of a user's avatar, to show in an `<img>`. */
+export function avatarUrl(client: StoreClient, userId: string) {
+  return client.url(avatar.get, { id: userId });
 }

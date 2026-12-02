@@ -30,9 +30,9 @@ export default defineConfig({
         __dirname,
         "../../packages/rest-client/index.ts",
       ),
-      "@deconz-community/store-api-client": path.resolve(
+      "@deconz-community/api-client/store": path.resolve(
         __dirname,
-        "../../packages/store-api-client/index.ts",
+        "../../packages/api-client/src/store/index.ts",
       ),
       "~/": `${path.resolve(__dirname, "src")}/`,
     },

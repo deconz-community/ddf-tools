@@ -2,6 +2,7 @@
 import { useConfirm } from "vuetify-use-dialog";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { utils, getPublicKey } from "@noble/secp256k1";
+import { account, avatar } from "@deconz-community/api-client/store";
 import { createTokenManager } from "~/lib/store-tokens";
 
 const createConfirm = useConfirm();
@@ -48,7 +49,7 @@ watch(toRef(settings, "private_key"), () => {
 });
 
 const tokenName = ref("");
-const tokenManager = computed(() => (store.api ? createTokenManager(store.api) : undefined));
+const tokenManager = computed(() => (store.client ? createTokenManager(store.client) : undefined));
 
 watch(
   tokenManager,
@@ -91,14 +92,14 @@ async function uploadAvatar(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || !store.api) return;
+  if (!file || !store.client) return;
   if (!["image/png", "image/jpeg"].includes(file.type))
     return toast.error("The avatar must be a PNG or JPEG image.");
   try {
     const { width, height } = await imageSize(file);
     if (width !== height || width < 40 || width > 200)
       return toast.error("The avatar must be square, between 40 and 200 pixels.");
-    await store.api.uploadAvatar(file);
+    await store.client.request(avatar.upload, { file });
     avatarVersion.value = Date.now();
     toast.success("Avatar has been updated.");
   } catch (e) {
@@ -109,7 +110,7 @@ async function uploadAvatar(event: Event) {
 
 async function removeAvatar() {
   try {
-    await store.api?.deleteAvatar();
+    await store.client?.request(avatar.delete);
     avatarVersion.value = Date.now();
     toast.success("Avatar has been removed.");
   } catch (e) {
@@ -122,8 +123,8 @@ async function save() {
   try {
     if (store.profile === undefined) throw new Error("User is not logged in.");
 
-    if (!store.api) throw new Error("Store account service is unavailable.");
-    const profile = await store.api.updateProfile({
+    if (!store.client) throw new Error("Store account service is unavailable.");
+    const profile = await store.client.request(account.update, {
       username: settings.username,
       private_key: settings.private_key || null,
       public_key: settings.public_key || null,

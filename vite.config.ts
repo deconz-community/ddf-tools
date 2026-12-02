@@ -4,6 +4,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@deconz-community/ddf-bundler": `${import.meta.dirname}/packages/bundler/index.ts`,
+      // The toolbox tests import the store client from source; the package is only built on release.
+      "@deconz-community/api-client/store": `${import.meta.dirname}/packages/api-client/src/store/index.ts`,
     },
   },
   staged: {
