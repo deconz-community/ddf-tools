@@ -16,13 +16,6 @@ export function assertBinaryDestination(runtime: CliRuntime, outFile: string | u
   }
 }
 
-/** The server's file name, kept to its last path segment. */
-function serverName(file: Blob): string | undefined {
-  if (!(file instanceof File)) return undefined;
-  const name = path.basename(file.name);
-  return name && name !== "." && name !== ".." ? name : undefined;
-}
-
 /**
  * Saves a downloaded file: to `--out-file <path>`, to stdout with `-`, or by
  * default under the server's name (else `fallbackName`) in the working
@@ -42,7 +35,8 @@ export async function saveDownload(
   }
   const target = path.resolve(
     runtime.cwd,
-    options.outFile ?? serverName(file) ?? options.fallbackName,
+    // The client keeps only the last segment of the server's file name.
+    options.outFile ?? (file instanceof File && file.name ? file.name : options.fallbackName),
   );
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, bytes);

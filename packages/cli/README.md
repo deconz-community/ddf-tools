@@ -98,8 +98,9 @@ Refuse `--upload` (also `DDF_READ_ONLY=1`).
 
 ##### --store-token <token>
 
-The token to authenticate with the DDF server. Without it, the CLI uses `DDF_STORE_TOKEN`, then the
-store account saved by `ddf-tools auth login --store`.
+The store token to authenticate with the DDF server. Without it, the CLI uses `DDF_STORE_TOKEN`,
+then the store account saved by `ddf-tools auth login --store`, and uploads anonymously when none is
+known. When it is given, the saved accounts are not consulted, not even for the URL.
 
 ##### --store-bundle-status <status>
 
@@ -139,7 +140,8 @@ Limited to 100 files at a time.
 ddf-tools bulk uuid ./devices/
 ```
 
-Like `bundle --upload`, it sends `--store-token`, else `DDF_STORE_TOKEN`, else the saved store account.
+Like `bundle --upload` and `upload`, it sends `--store-token`, else `DDF_STORE_TOKEN`, else the saved
+store account.
 
 `bulk uuid` also accepts `-s, --store-url` and is refused by `--read-only` or `DDF_READ_ONLY=1`,
 because it reserves UUIDs on the store.
@@ -165,8 +167,12 @@ ddf-tools auth token --store                     # prints the token on stdout
 - No secret is ever accepted as an argument.
 - In CI, `DDF_STORE_URL` and `DDF_STORE_TOKEN` are enough and nothing is written to disk. When
   `DDF_STORE_TOKEN` is set, it wins over the saved account: `switch` and `logout` refuse to act on
-  it and `login` warns.
-- `auth status` exits non-zero only when the default account is invalid (3) or unreachable (5).
+  the store it applies to, and `login` warns.
+- The default account is the one `store` commands use without flags: the `DDF_STORE_TOKEN` one, else
+  the account saved for `DDF_STORE_URL`, else the saved default. Logging out of the saved default
+  leaves no default until `auth switch`.
+- `auth status` exits non-zero only when the default account is invalid (3) or unreachable (5); with
+  no account at all, it exits 0.
 - `--read-only` refuses `login` and `logout`.
 - `auth` without `--store` will manage gateway profiles; until then it asks for `--store`.
 
@@ -193,10 +199,10 @@ ddf-tools store health get
   CLI uses `DDF_STORE_URL`, then the default store account, then https://ddf.cryonet.io.
 - The token (`DDF_STORE_TOKEN`, else the account saved for that URL) is sent when one is known and
   never required before the call. A 401 or 403 exits with code 3.
-- Secret fields (`private_key`) are read only from stdin (`--private-key-stdin`) and masked as
-  `********` in every output, `store api` included, unless `--show-secrets`.
+- Secret fields (`private_key`) are read only from stdin (`--private-key-stdin`), never from
+  `--body`, and masked as `********` in every output, `store api` included, unless `--show-secrets`.
 - `store bundle deprecate` is destructive: it asks for confirmation on a terminal, and needs
-  `--yes` otherwise. `store api` asks the same for a `DELETE`.
+  `--yes` otherwise, also through `store api bundle.deprecate`.
 - `store bundle download` saves the file under the name the store sends (else `<id>.ddb`) in the
   current directory; `--out-file <path>` picks the path and `--out-file -` writes to stdout, never
   to a terminal. `--json` prints `{ path, bytes }`.

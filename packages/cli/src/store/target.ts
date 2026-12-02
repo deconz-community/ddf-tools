@@ -7,6 +7,9 @@ export type StoreUrlSource = "flag" | "env" | "account" | "default";
 /** Where the store token comes from: `--store-token`, `DDF_STORE_TOKEN` or the saved account. */
 export type StoreTokenSource = "flag" | "env" | "file";
 
+/** How to get a store token, for hints and messages. */
+export const SIGN_IN_ADVICE = "sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN";
+
 /** The store a command talks to, and the token it sends if one is known. */
 export interface StoreTarget {
   url: string;
@@ -19,8 +22,11 @@ export interface StoreTarget {
 
 /**
  * URL: flag > `DDF_STORE_URL` > default account > the official store.
- * Token: flag (`--store-token`, until #177) > `DDF_STORE_TOKEN` > the account saved for that URL.
- * A store without a token is called anonymously.
+ * Token: `DDF_STORE_TOKEN` > the account saved for that URL. A store without
+ * a token is called anonymously.
+ *
+ * `--store-token` (`bundle`, `bulk uuid` and `upload`, until #177) keeps its
+ * behaviour: it wins, and the saved accounts are not consulted at all.
  */
 export function resolveStoreTarget(input: {
   url?: string;
@@ -28,7 +34,8 @@ export function resolveStoreTarget(input: {
   env: CliRuntime["env"];
   accounts: StoreAccounts;
 }): StoreTarget {
-  const { env, accounts } = input;
+  const { env } = input;
+  const accounts: StoreAccounts = input.token ? { accounts: {} } : input.accounts;
   const [given, urlSource, source]: [string, StoreUrlSource, string] = input.url
     ? [input.url, "flag", "--store-url"]
     : env.DDF_STORE_URL

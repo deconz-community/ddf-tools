@@ -17,9 +17,9 @@ import {
   resolveOutputFormat,
   type CliContext,
 } from "../core/context";
-import { usageError, withHints, type ErrorHints } from "../core/errors";
-import { writeNotice, writeResult } from "../core/output";
-import { readAll, type CliRuntime } from "../core/runtime";
+import { rethrowWithHints, usageError, type ErrorHints } from "../core/errors";
+import { writeResult, writeWarning } from "../core/output";
+import { readAll, readStdinSecret, type CliRuntime } from "../core/runtime";
 import { assertBinaryDestination, saveDownload } from "./download";
 import {
   coerce,
@@ -216,7 +216,7 @@ function invocation(command: Command, context: CliContext): Invocation {
     option: (key) => commandLineOption(command, key),
     env: runtime.env,
     fetch: runtime.fetch,
-    warn: (message) => writeNotice(runtime, `Warning: ${message}`),
+    warn: (message) => writeWarning(runtime, message),
     config: context.config,
   };
 }
@@ -251,15 +251,7 @@ async function secretValues(
   }
   const values: Record<string, unknown> = {};
   for (const flag of given) {
-    const value = (await readAll(runtime.stdin)).trim();
-    if (!value) {
-      throw usageError(
-        `${stdinFlag(flag.param)} read nothing from stdin.`,
-        `Pipe the value in: … | ddf-tools … ${stdinFlag(flag.param)}`,
-        "empty_secret",
-      );
-    }
-    values[flag.param] = value;
+    values[flag.param] = await readStdinSecret(runtime, stdinFlag(flag.param));
   }
   return values;
 }
@@ -310,7 +302,7 @@ function endpointCommand(
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;
-    await withHints(group.hints, async () => {
+    await rethrowWithHints(group.hints, async () => {
       const { runtime } = context;
       const format = await resolveOutputFormat(context, self);
       if (endpoint.method !== "GET") {
@@ -321,15 +313,13 @@ function endpointCommand(
       const bodyFlag = self.getOptionValue("body") as string | undefined;
       const body =
         bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
-      if (isInlineBody(bodyFlag)) {
-        assertNoSecretArgument(
-          body,
-          secrets,
-          "an inline --body",
-          (field) =>
-            `Read it from stdin with ${stdinFlag(field)}, or give the body with --body @<file> or --body -.`,
-        );
-      }
+      // A generated command takes a secret only from its own --<field>-stdin flag.
+      assertNoSecretArgument(
+        body,
+        secrets,
+        "--body",
+        (field) => `Read it from stdin with ${stdinFlag(field)}.`,
+      );
       const positionals = self.processedArgs as string[];
       const params = collectParams(plan, {
         positionals,
@@ -439,7 +429,7 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
   annotateCommand(command, { destructive: false });
 
   command.action(async (target: string, path: string | undefined, _options, self: Command) => {
-    await withHints(group.hints, async () => {
+    await rethrowWithHints(group.hints, async () => {
       const { runtime } = context;
       await resolveOutputFormat(context, self);
       const bodyFlag = self.getOptionValue("body") as string | undefined;
@@ -450,9 +440,9 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
       if (isInlineBody(bodyFlag)) {
         assertNoSecretArgument(body, secrets, "an inline --body", secretHint);
       }
-      const given = self.getOptionValue("param") as Record<string, string> | undefined;
+      const paramValues = self.getOptionValue("param") as Record<string, string> | undefined;
       assertNoSecretArgument(
-        given,
+        paramValues,
         secrets,
         "--param",
         (field) => `${secretHint()} Here: ${stdinFlag(field)}.`,
@@ -503,14 +493,13 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
         endpoint = found;
         params = {
           ...body,
-          ...namedParams(found, given ?? {}),
+          ...namedParams(found, paramValues ?? {}),
         };
       }
       if (endpoint.method !== "GET") {
         assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
       }
-      // A raw DELETE may delete anything: it is confirmed like a destructive endpoint.
-      if (endpoint.destructive || endpoint.method === "DELETE") {
+      if (endpoint.destructive) {
         await confirmDestructive(runtime, self, `"${endpoint.method} ${endpoint.path}"`);
       }
       const client = await group.connect(invocation(self, context));

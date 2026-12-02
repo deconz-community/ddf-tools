@@ -9,7 +9,7 @@ import {
   resolveOutputFormat,
   type CliContext,
 } from "../core/context";
-import { usageError, withHints, type ErrorHints } from "../core/errors";
+import { rethrowWithHints, usageError, type ErrorHints } from "../core/errors";
 
 export type AuthVerb = "login" | "list" | "status" | "switch" | "logout" | "token";
 
@@ -63,6 +63,8 @@ function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[])
 
   command.action(async (_options, self: Command) => {
     const format = await resolveOutputFormat(context, self);
+    // Read-only mode refuses login and logout whatever the target.
+    if (writes) assertWritable(self, context.runtime.env, writes);
     const target = targets.find((candidate) => self.getOptionValue(candidate.flag) === true);
     if (!target) {
       throw usageError(
@@ -71,8 +73,7 @@ function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[])
         "target_required",
       );
     }
-    if (writes) assertWritable(self, context.runtime.env, writes);
-    await withHints(target.hints, () =>
+    await rethrowWithHints(target.hints, () =>
       target.verbs[verb]({
         context,
         command: self,

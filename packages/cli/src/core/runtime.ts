@@ -1,5 +1,6 @@
 import os from "node:os";
 import process from "node:process";
+import { usageError } from "./errors";
 import { terminalPrompt } from "./prompt";
 
 export interface OutputStream {
@@ -70,4 +71,20 @@ export async function readAll(stream: AsyncIterable<string | Uint8Array>): Promi
 /** Whether the CLI can ask the human a question: stdin and stderr are terminals. */
 export function canPrompt(runtime: CliRuntime): boolean {
   return runtime.isTTY.stdin && runtime.isTTY.stderr;
+}
+
+/**
+ * Reads a secret piped on stdin for `flag` (`--token-stdin`…), without its
+ * surrounding whitespace. Nothing on stdin is a usage error.
+ */
+export async function readStdinSecret(runtime: CliRuntime, flag: string): Promise<string> {
+  const value = (await readAll(runtime.stdin)).trim();
+  if (!value) {
+    throw usageError(
+      `${flag} read nothing from stdin.`,
+      `Pipe the value in: … | ddf-tools … ${flag}`,
+      "empty_secret",
+    );
+  }
+  return value;
 }

@@ -146,22 +146,26 @@ export function toFailure(error: unknown, hints: ErrorHints = {}): Failure {
   };
 }
 
+/** The `CliError` that reports `failure` as it is. */
+export function failureError(failure: Failure): CliError {
+  return new CliError({
+    exitCode: failure.exitCode,
+    kind: failure.kind,
+    code: failure.code ?? undefined,
+    message: failure.message,
+    hint: failure.hint ?? undefined,
+  });
+}
+
 /**
- * Runs a command body; any failure becomes a `CliError` carrying `hints`, so
- * the program reports it with the right exit code and next action.
+ * Runs a command body and rethrows any failure as a `CliError` that carries
+ * `hints`, so the program reports it with the right exit code and next action.
  */
-export async function withHints(hints: ErrorHints | undefined, run: () => Promise<void>) {
+export async function rethrowWithHints(hints: ErrorHints | undefined, run: () => Promise<void>) {
   try {
     await run();
   } catch (error) {
     if (error instanceof CliError) throw error;
-    const failure = toFailure(error, hints);
-    throw new CliError({
-      exitCode: failure.exitCode,
-      kind: failure.kind,
-      code: failure.code ?? undefined,
-      message: failure.message,
-      hint: failure.hint ?? undefined,
-    });
+    throw failureError(toFailure(error, hints));
   }
 }

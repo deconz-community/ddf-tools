@@ -66,7 +66,7 @@ export function bundleCommand(
     )
     .option(
       "--store-token <token>",
-      "Authentication token (default: DDF_STORE_TOKEN, then the saved store account)",
+      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
     )
     .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
     .option("--store-bundle-status <status>", "Status of the bundle (alpha, beta, stable)", "alpha")
@@ -81,6 +81,7 @@ export function bundleCommand(
       if (options.upload) {
         assertWritable(command as unknown as Command, env, "upload bundles to the store");
       }
+      // The token is sent when one is known, never required before the call.
       const { url: storeUrl, token: storeToken } = resolveStoreTarget({
         url: options.storeUrl,
         token: options.storeToken,
@@ -110,15 +111,6 @@ export function bundleCommand(
       };
 
       // #region Validate options
-      if (upload && !storeToken) {
-        spinner.fail(
-          chalk.red(
-            "No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
-          ),
-        );
-        return;
-      }
-
       if (!upload && !output) {
         spinner.fail(chalk.red("You must provide either --upload or --output"));
         return;
@@ -586,7 +578,7 @@ export function bundleCommand(
         spinner.start(chalk.blue(`Uploading bundles to the store by group of ${CHUNK_SIZE}`));
         const client = createStoreClient({
           baseUrl: storeUrl,
-          token: storeToken!,
+          token: storeToken,
           fetch: dependencies.fetch,
         });
 

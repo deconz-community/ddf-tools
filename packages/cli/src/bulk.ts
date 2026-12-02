@@ -37,27 +37,20 @@ export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDepen
     )
     .option(
       "--store-token <token>",
-      "Authentication token (default: DDF_STORE_TOKEN, then the saved store account)",
+      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
     )
     .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
     .action(async (input, options, self) => {
       const env = dependencies.env ?? process.env;
       // UUIDs are reserved on the store, which is a remote write.
       assertWritable(self as unknown as UntypedCommand, env, "reserve DDF UUIDs on the store");
+      // The token is sent when one is known, never required before the call.
       const { url: storeUrl, token: storeToken } = resolveStoreTarget({
         url: options.storeUrl,
         token: options.storeToken,
         env,
         accounts: await readStoreAccounts(dependencies.config),
       });
-
-      // #region Validate options
-      if (!storeToken) {
-        console.error(
-          "No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
-        );
-        return;
-      }
 
       // Generate input file list
       const inputFiles: string[] = [];

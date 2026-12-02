@@ -14,7 +14,7 @@ import { Option } from "commander";
 import type { ErrorHints } from "../core/errors";
 import type { EndpointGroup } from "../generator/group";
 import { readStoreAccounts } from "./accounts";
-import { resolveStoreTarget } from "./target";
+import { resolveStoreTarget, SIGN_IN_ADVICE } from "./target";
 import { DEFAULT_STORE_URL } from "./url";
 
 export function storeUrlOption() {
@@ -26,7 +26,7 @@ export function storeUrlOption() {
 
 /** The hints after a failed store call. */
 export const STORE_HINTS = {
-  auth: "This needs a store account: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
+  auth: `This needs a store account: ${SIGN_IN_ADVICE}.`,
   network:
     "Check the store URL (-s, --store-url or DDF_STORE_URL) and your connection, then retry.",
 } satisfies ErrorHints;

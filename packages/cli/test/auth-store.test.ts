@@ -30,6 +30,11 @@ async function setup() {
     JSON.parse(await readFile(join(configDir, "config.json"), "utf8")) as {
       store?: { default?: string; accounts: Record<string, Record<string, unknown>> };
     };
+  /** The permission bits of config.json; 0o600 on Windows, where they mean nothing. */
+  const configMode = async () =>
+    process.platform === "win32"
+      ? 0o600
+      : (await stat(join(configDir, "config.json"))).mode & 0o777;
   /** Saves the author's token for `url` with `auth login --store --token-stdin`. */
   const importToken = async (url = storeUrl, token = author.secret) => {
     const result = await cli(["auth", "login", "--store", "--token-stdin", "--url", url], {
@@ -37,10 +42,11 @@ async function setup() {
     });
     expect(result.code, result.stderr).toBe(0);
   };
-  return { ...author, configDir, env, cli, config, importToken };
+  return { ...author, configDir, env, cli, config, configMode, importToken };
 }
 
-describe("auth login --store", () => {
+// Signing in hashes passwords with argon2, which is slow when the whole suite runs.
+describe("auth login --store", { timeout: 30_000 }, () => {
   it("signs in with email and password, and keeps only a named token", async () => {
     const { cli, config, configDir, store, fetch } = await setup();
     await registerAccount(fetch, person);
@@ -279,19 +285,40 @@ describe("auth list|status|switch|logout|token --store", () => {
     expect(fromEnv.error().error).toMatchObject({ kind: "store", code: "invalid_api_token" });
   });
 
-  it("fails with code 3 when no store account is known", async () => {
+  it("succeeds with nothing to check when no store account is known", async () => {
     const { cli } = await setup();
 
-    const result = await cli(["auth", "status", "--store", "--json"]);
+    const json = await cli(["auth", "status", "--store", "--json"]);
+    const human = await cli(["auth", "status", "--store"]);
 
-    expect(result.code).toBe(3);
-    expect(result.json()).toEqual({ store: [] });
-    expect(result.error().error).toMatchObject({ kind: "auth", code: "not_signed_in" });
-    expect(result.error().error.hint).toContain("auth login --store");
+    expect(json.code).toBe(0);
+    expect(json.json()).toEqual({ store: [] });
+    expect(human.code).toBe(0);
+    expect(human.stderr).toContain("auth login --store");
+  });
+
+  it("treats the account saved for DDF_STORE_URL as the default one", async () => {
+    const { cli, importToken } = await setup();
+    await importToken(storeUrl);
+    await importToken(otherUrl);
+
+    const list = await cli(["auth", "list", "--store", "--json"], {
+      env: { DDF_STORE_URL: storeUrl },
+    });
+    const logout = await cli(["auth", "logout", "--store", "--json"], {
+      env: { DDF_STORE_URL: storeUrl },
+    });
+
+    const entries = (list.json() as { store: Array<{ url: string; default: boolean }> }).store;
+    expect(entries.map(({ url, default: isDefault }) => [url, isDefault])).toEqual([
+      [storeUrl, true],
+      [otherUrl, false],
+    ]);
+    expect((logout.json() as { url: string }).url).toBe(storeUrl);
   });
 
   it("switches the default account", async () => {
-    const { cli, importToken, config } = await setup();
+    const { cli, importToken, config, configMode } = await setup();
     await importToken(storeUrl);
     await importToken(otherUrl);
 
@@ -300,6 +327,7 @@ describe("auth list|status|switch|logout|token --store", () => {
     expect(result.code, result.stderr).toBe(0);
     expect(result.json()).toEqual({ url: storeUrl });
     expect((await config()).store!.default).toBe(storeUrl);
+    expect(await configMode()).toBe(0o600);
     const unknown = await cli([
       "auth",
       "switch",
@@ -312,19 +340,28 @@ describe("auth list|status|switch|logout|token --store", () => {
     expect(unknown.error().error).toMatchObject({ code: "account_not_found" });
   });
 
-  it("logs out locally and says which token to revoke", async () => {
-    const { cli, importToken, config, secret } = await setup();
+  it("logs out locally, says which token to revoke, and picks no new default", async () => {
+    const { cli, importToken, config, configMode, secret } = await setup();
     await importToken(storeUrl);
     await importToken(otherUrl);
 
-    const human = await cli(["auth", "logout", "--store", "--url", otherUrl]);
+    // otherUrl is the default: logging it out leaves no default.
+    const human = await cli(["auth", "logout", "--store"]);
     expect(human.code, human.stderr).toBe(0);
     expect(human.stderr).toContain(secret.slice(0, 8));
     expect(human.stderr).toContain("web interface");
+    expect(human.stderr).toContain("auth switch --store");
+    expect(await config()).toMatchObject({ store: { accounts: { [storeUrl]: {} } } });
+    expect((await config()).store!.default).toBeUndefined();
     expect(Object.keys((await config()).store!.accounts)).toEqual([storeUrl]);
-    expect((await config()).store!.default).toBe(storeUrl);
+    expect(await configMode()).toBe(0o600);
 
-    const json = await cli(["auth", "logout", "--store", "--json"]);
+    // Without a default, the official store is targeted, which has no account.
+    const noDefault = await cli(["auth", "logout", "--store", "--json"]);
+    expect(noDefault.code).toBe(4);
+    expect(noDefault.error().error).toMatchObject({ code: "account_not_found" });
+
+    const json = await cli(["auth", "logout", "--store", "--url", storeUrl, "--json"]);
     expect(json.code).toBe(0);
     expect(json.json()).toEqual({
       url: storeUrl,
@@ -349,7 +386,8 @@ describe("auth list|status|switch|logout|token --store", () => {
   });
 
   it("refuses to switch or log out the target DDF_STORE_TOKEN defines", async () => {
-    const { cli, importToken } = await setup();
+    const { cli, importToken, config } = await setup();
+    await importToken(otherUrl);
     await importToken(storeUrl);
     const env = { DDF_STORE_TOKEN: "ddf_from_env" };
 
@@ -363,6 +401,16 @@ describe("auth list|status|switch|logout|token --store", () => {
     }
     const token = await cli(["auth", "token", "--store"], { env });
     expect(token.stdout).toBe("ddf_from_env\n");
+
+    // Another saved account is not the target DDF_STORE_TOKEN defines.
+    const other = await cli(["auth", "switch", "--store", "--url", otherUrl, "--json"], { env });
+    expect(other.code, other.stderr).toBe(0);
+    expect(other.stderr).toMatch(/Warning: DDF_STORE_TOKEN/);
+    expect((await config()).store!.default).toBe(otherUrl);
+    const loggedOutOther = await cli(["auth", "logout", "--store", "--url", storeUrl, "--json"], {
+      env,
+    });
+    expect(loggedOutOther.code, loggedOutOther.stderr).toBe(0);
   });
 
   it("is blocked by --read-only for login and logout only", async () => {
@@ -375,7 +423,9 @@ describe("auth list|status|switch|logout|token --store", () => {
       env: readOnly,
     });
     const logout = await cli(["--read-only", "auth", "logout", "--store", "--json"]);
-    for (const result of [login, logout]) {
+    // Refused before the target is even chosen.
+    const noTarget = await cli(["auth", "login", "--read-only", "--json"]);
+    for (const result of [login, logout, noTarget]) {
       expect(result.code).toBe(2);
       expect(result.error().error).toMatchObject({ kind: "policy", code: "read_only" });
     }

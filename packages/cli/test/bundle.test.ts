@@ -129,15 +129,14 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
     expect(bundleIds()).toEqual([]);
   });
 
-  it("requires a store token", async () => {
-    const { run, lines, bundleIds } = await setup();
+  it("uploads without a token when none is known, and reports the store's 401", async () => {
+    const { run, lines, output, bundleIds, authorizations } = await setup();
 
-    await run("--upload");
+    await run("--upload", "--store-url", storeUrl);
 
-    expect(lines()).toEqual([
-      "- Starting Bundler",
-      "✖ No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
-    ]);
+    expect(authorizations).toEqual([null]);
+    expect(lines()).toContain("✖ Failed to upload bundles");
+    expect(output.errors[0]).toMatchObject({ name: "ApiError", status: 401 });
     expect(bundleIds()).toEqual([]);
   });
 

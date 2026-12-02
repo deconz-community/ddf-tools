@@ -94,15 +94,13 @@ describe("bulk uuid", () => {
     expect(requests).toEqual([]);
   });
 
-  it("requires a store token", async () => {
-    const { run, requests, output } = await setup({ "first.json": ddf() });
+  it("calls the store without a token when none is known, and fails on its 401", async () => {
+    const { run, read, authorizations } = await setup({ "first.json": ddf() });
 
-    await run();
+    await expect(run()).rejects.toMatchObject({ name: "ApiError", status: 401 });
 
-    expect(output.stderr).toEqual([
-      "No store token: sign in with `ddf-tools auth login --store`, or set DDF_STORE_TOKEN.",
-    ]);
-    expect(requests).toEqual([]);
+    expect(authorizations).toEqual([null]);
+    expect((await read("first.json")).uuid).toBeUndefined();
   });
 
   it("finds the token in DDF_STORE_TOKEN", async () => {
@@ -115,7 +113,9 @@ describe("bulk uuid", () => {
   });
 
   it("finds the token in the saved store account, and prefers --store-token", async () => {
-    const { secret, fetch, runWith, read, authorizations } = await setup({ "first.json": ddf() });
+    const { secret, fetch, runWith, read, authorizations, requests } = await setup({
+      "first.json": ddf(),
+    });
     const login = await runCli(["auth", "login", "--store", "--token-stdin", "--url", storeUrl], {
       fetch,
       stdin: secret,
@@ -123,10 +123,12 @@ describe("bulk uuid", () => {
     const config = openConfigFile(login.configDir);
     authorizations.splice(0);
 
+    // --store-token keeps its behaviour: the saved accounts are not consulted, not even their URL.
     await expect(runWith({ config }, "--store-token", "wrong-token")).rejects.toMatchObject({
       name: "ApiError",
       status: 401,
     });
+    expect(requests.at(-1)?.host).toBe("ddf.cryonet.io");
     await runWith({ config });
 
     expect(authorizations).toEqual(["Bearer wrong-token", `Bearer ${secret}`]);

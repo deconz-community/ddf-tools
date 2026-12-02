@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -95,6 +95,13 @@ describe("store group, authenticated commands", () => {
       JSON.stringify({ private_key: key }),
       "--json",
     ]);
+    const bodyFile = join(await mkdtemp(join(tmpdir(), "ddf-cli-body-")), "body.json");
+    cleanups.push(() => rm(bodyFile, { force: true }));
+    await writeFile(bodyFile, JSON.stringify({ private_key: key }));
+    const fromFile = await cli(["store", "account", "update", "--body", `@${bodyFile}`, "--json"]);
+    const fromStdin = await cli(["store", "account", "update", "--body", "-", "--json"], {
+      stdin: JSON.stringify({ private_key: key }),
+    });
     const param = await cli([
       "store",
       "api",
@@ -112,7 +119,7 @@ describe("store group, authenticated commands", () => {
     expect(
       store.client.prepare("SELECT private_key FROM users WHERE id = 'cli-author'").get(),
     ).toEqual({ private_key: key });
-    for (const result of [inline, param]) {
+    for (const result of [inline, fromFile, fromStdin, param]) {
       expect(result.code).toBe(2);
       expect(result.error().error).toMatchObject({ kind: "usage", code: "secret_in_argument" });
       expect(result.error().error.hint).toContain("--private-key-stdin");

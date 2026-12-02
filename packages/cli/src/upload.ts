@@ -11,14 +11,19 @@ import {
 import type { Command as BaseCommand } from "commander";
 import glob from "fast-glob";
 import { addReadOnlyOption, assertWritable } from "./core/context";
+import type { ConfigFile } from "./core/config";
 import { CliError, ExitCode } from "./core/errors";
-import { resolveStoreUrl } from "./store/url";
+import { readStoreAccounts } from "./store/accounts";
+import { resolveStoreTarget } from "./store/target";
+import { DEFAULT_STORE_URL } from "./store/url";
 
 const uploadBatchSize = 100;
 
 export interface UploadCommandDependencies {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
+  /** Where saved store accounts are read from; none without it. */
+  config?: ConfigFile;
   readFile?: (path: string) => Promise<Uint8Array>;
   out?: (message: string) => void;
   error?: (message: string) => void;
@@ -38,11 +43,6 @@ export async function uploadBundlePaths(
 ) {
   const out = dependencies.out ?? console.log;
   const reportError = dependencies.error ?? console.error;
-  if (!options.storeToken) {
-    reportError("You must provide --store-token to upload bundles.");
-    return { uploaded: 0, failed: 1 };
-  }
-
   let files: string[];
   try {
     const stat = await fs.stat(input);
@@ -70,9 +70,15 @@ export async function uploadBundlePaths(
     return { uploaded: 0, failed: 1 };
   }
 
-  const client = createStoreClient({
-    baseUrl: resolveStoreUrl(options.storeUrl, dependencies.env ?? process.env),
+  const target = resolveStoreTarget({
+    url: options.storeUrl,
     token: options.storeToken,
+    env: dependencies.env ?? process.env,
+    accounts: await readStoreAccounts(dependencies.config),
+  });
+  const client = createStoreClient({
+    baseUrl: target.url,
+    token: target.token,
     fetch: dependencies.fetch,
   });
   let uploaded = 0;
@@ -124,9 +130,12 @@ function addUploadOptions(command: Command) {
     .argument("<path>", "DDB bundle file or directory")
     .option(
       "--store-url <url>",
-      "Store API URL (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+      `Store API URL (default: DDF_STORE_URL, then the default store account, then ${DEFAULT_STORE_URL})`,
     )
-    .option("--store-token <token>", "Store API token")
+    .option(
+      "--store-token <token>",
+      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
+    )
     .option("--state <state>", "Upload state (alpha, beta, stable)", "alpha");
 }
 
