@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  # Every pull request, whatever its base branch (main, integration branches…)
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skills:
+    name: Agent skills
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      # The check has no dependency: plain Node runs it (type stripping)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # A skill with `min-cli-version: "next"` needs a minor or major changeset on the CLI
+      - name: Check the skills
+        run: node scripts/check-skills.ts
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          # Validator and conformance tests read lib/deconz-rest-plugin
+          submodules: true
+
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          run-install: false
+
+      - name: Install dependencies
+        run: vp install --filter="!@deconz-community/ddf-tools-vscode-extension"
+
+      - name: Build
+        run: vp run -r build
+
+      - name: Test
+        run: vp test
