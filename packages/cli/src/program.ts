@@ -44,7 +44,11 @@ export function createProgram(context: CliContext): Command {
   validateCommand(program);
   bundleCommand(program, dependencies);
   bulkCommand(program, dependencies);
-  registerUploadCommands(program, dependencies);
+  registerUploadCommands(program, {
+    ...dependencies,
+    out: (message) => void runtime.stdout.write(`${message}\n`),
+    error: (message) => void runtime.stderr.write(`${message}\n`),
+  });
   const root = program as unknown as Command;
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));
@@ -59,8 +63,8 @@ export function createProgram(context: CliContext): Command {
 export async function runCli(argv: string[], runtime: CliRuntime = processRuntime()) {
   const context = createContext(runtime);
   const args = argv.slice(2);
-  const guessed = await guessOutputFormat(context, args);
   const program = createProgram(context);
+  const guessed = await guessOutputFormat(context, program, args);
 
   walk(program, (command) => {
     command.exitOverride();

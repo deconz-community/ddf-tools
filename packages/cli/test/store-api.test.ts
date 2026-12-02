@@ -107,6 +107,15 @@ describe("store api", () => {
     ]);
   });
 
+  it("prints null for an empty success response to a raw path", async () => {
+    const fetch = (async () => new Response(null, { status: 204 })) as typeof globalThis.fetch;
+
+    const result = await runCli(["store", "api", "POST", "/v1/auth/logout"], { fetch });
+
+    expect(result.code).toBe(0);
+    expect(result.json()).toBeNull();
+  });
+
   it("prints the response as received with --raw", async () => {
     const { fetch } = recording();
 

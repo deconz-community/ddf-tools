@@ -1,5 +1,9 @@
 import fs from "node:fs/promises";
-import type { EndpointDefinition, HttpMethod } from "@deconz-community/api-client/store";
+import {
+  ApiError,
+  type EndpointDefinition,
+  type HttpMethod,
+} from "@deconz-community/api-client/store";
 import { Command, Option } from "commander";
 import { z } from "zod";
 import { annotateCommand, annotateOption } from "../core/catalogue";
@@ -285,6 +289,17 @@ function namedParams(endpoint: EndpointDefinition, given: Record<string, string>
   return params;
 }
 
+function isEmptySuccess(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.code === "invalid_body" &&
+    error.status !== undefined &&
+    error.status >= 200 &&
+    error.status < 300 &&
+    error.details === ""
+  );
+}
+
 function rawEndpoint(method: HttpMethod, path: string, body: Record<string, unknown> | undefined) {
   return {
     method,
@@ -345,6 +360,7 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
 
       let endpoint: EndpointDefinition;
       let params: Record<string, unknown>;
+      let rawPath = false;
       const method = target.toUpperCase() as HttpMethod;
       if (METHODS.includes(method) && target === method) {
         if (!path?.startsWith("/")) {
@@ -361,6 +377,7 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
         }
         endpoint = rawEndpoint(method, client.rawPath?.(path) ?? path, body);
         params = { ...body };
+        rawPath = true;
       } else {
         const found = named.get(target);
         if (!found) {
@@ -391,7 +408,11 @@ function apiCommand(group: EndpointGroup, context: CliContext): Command {
       if (endpoint.method !== "GET") {
         assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
       }
-      const data = await client.request(endpoint, params, { raw });
+      const data = await client.request(endpoint, params, { raw }).catch((error: unknown) => {
+        // A raw path cannot know its response type: an empty success (204) is `null`.
+        if (rawPath && isEmptySuccess(error)) return null;
+        throw error;
+      });
       writeResult(runtime, "json", data ?? null);
     });
   });

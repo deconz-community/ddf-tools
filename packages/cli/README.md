@@ -163,8 +163,9 @@ ddf-tools store health get
 
 #### Output, exit codes and errors
 
-`--output <human|json>` (or `--json`) chooses the format. Without it the CLI uses `DDF_OUTPUT`,
-then the `output` setting, then `human`. stdout carries only the data; notices go to stderr.
+`--output <human|json>` (or `--json`) chooses the format; if it is given at several levels, the
+one closest to the command wins. Without it the CLI uses `DDF_OUTPUT`, then the `output` setting,
+then `human`. stdout carries only the data; notices go to stderr.
 Colors are used only on a terminal, and never with `NO_COLOR`.
 
 | Code | Meaning                                 |
@@ -189,7 +190,7 @@ options and the JSON Schema of `--body`).
 #### Read-only mode
 
 `--read-only` or `DDF_READ_ONLY=1` refuses every remote write with exit code 2 and
-`kind: "policy"`: non-GET `store api` calls, `bundle --upload` and `bulk uuid`. It cannot be
+`kind: "policy"`: non-GET `store api` calls, `bundle --upload`, `upload`, `bulk upload` and `bulk uuid`. It cannot be
 saved in the settings.
 
 #### Settings

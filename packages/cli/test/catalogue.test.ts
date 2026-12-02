@@ -100,3 +100,30 @@ describe("a group without its subcommand", () => {
     expect(result.error().error).toMatchObject({ kind: "usage", code: "missing_subcommand" });
   });
 });
+
+describe("--help and the output format", () => {
+  it("follows the closest --output, like the commands do", async () => {
+    const json = await runCli([
+      "store",
+      "--output",
+      "human",
+      "health",
+      "get",
+      "--output",
+      "json",
+      "--help",
+    ]);
+    const human = await runCli(["--json", "store", "health", "get", "--output", "human", "--help"]);
+
+    expect(JSON.parse(json.stdout)).toMatchObject({ command: "ddf-tools store health get" });
+    expect(human.stdout).toContain("Usage:");
+  });
+
+  it("does not take bundle --output <path> for a format", async () => {
+    const result = await runCli(["bundle", "--output", "dist", "--help"], {
+      env: { DDF_OUTPUT: "json" },
+    });
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ command: "ddf-tools bundle" });
+  });
+});

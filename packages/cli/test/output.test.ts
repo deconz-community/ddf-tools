@@ -126,3 +126,17 @@ describe("human output", () => {
     expect(noColor.stdout).toBe("status  healthy\n");
   });
 });
+
+describe("the closest output flag", () => {
+  it("wins, whether it is --json or --output", async () => {
+    const fetch = (async () => Response.json({ status: "healthy" })) as typeof globalThis.fetch;
+
+    const human = await runCli(["--json", "store", "health", "get", "--output", "human"], {
+      fetch,
+    });
+    const json = await runCli(["--output", "human", "store", "health", "get", "--json"], { fetch });
+
+    expect(human.stdout).not.toMatch(/^\{/);
+    expect(json.json()).toEqual({ status: "healthy" });
+  });
+});

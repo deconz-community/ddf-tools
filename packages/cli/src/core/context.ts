@@ -25,19 +25,21 @@ export function createContext(runtime: CliRuntime): CliContext {
   };
 }
 
+/** The `--output <format>` and `--json` options, as opposed to `bundle --output <path>`. */
+const formatOptions = new WeakSet<Option>();
+
 /**
  * `--output <human|json>` and `--json`. They are added to every command that
  * honours them, at every level, so they work anywhere on the command line.
  */
 export function addOutputOptions(command: Command): Command {
-  return command
-    .addOption(
-      new Option(
-        "--output <format>",
-        "Output format (default: DDF_OUTPUT, then settings, then human)",
-      ).choices(outputFormats),
-    )
-    .addOption(new Option("--json", "Shortcut for --output json"));
+  const output = new Option(
+    "--output <format>",
+    "Output format (default: DDF_OUTPUT, then settings, then human)",
+  ).choices(outputFormats);
+  const json = new Option("--json", "Shortcut for --output json");
+  formatOptions.add(output).add(json);
+  return command.addOption(output).addOption(json);
 }
 
 /** `--read-only`: refuse anything that writes to a remote API. */
@@ -67,37 +69,82 @@ function parseFormat(value: string, source: string): OutputFormat {
   );
 }
 
-/** `--json` or `--output` > `DDF_OUTPUT` > `settings` > `human`. */
+/** The format given at one level: `--json` wins over `--output`. */
+function levelFormat(json: unknown, output: unknown): OutputFormat | undefined {
+  if (json === true) return "json";
+  return (outputFormats as readonly unknown[]).includes(output)
+    ? (output as OutputFormat)
+    : undefined;
+}
+
+async function defaultFormat(context: CliContext): Promise<OutputFormat> {
+  const env = context.runtime.env.DDF_OUTPUT;
+  if (env) return parseFormat(env, "DDF_OUTPUT");
+  return (await context.settings()).output ?? "human";
+}
+
+/**
+ * `--json` or `--output` (the closest level wins, `--json` first) > `DDF_OUTPUT`
+ * > `settings` > `human`.
+ */
 export async function resolveOutputFormat(
   context: CliContext,
   command: Command,
 ): Promise<OutputFormat> {
-  const format = await (async () => {
-    if (commandLineOption<boolean>(command, "json")) return "json";
-    const flag = commandLineOption<OutputFormat>(command, "output");
-    if (flag) return flag;
-    const env = context.runtime.env.DDF_OUTPUT;
-    if (env) return parseFormat(env, "DDF_OUTPUT");
-    return (await context.settings()).output ?? "human";
-  })();
+  let flag: OutputFormat | undefined;
+  for (let current: Command | null = command; current && !flag; current = current.parent) {
+    const given = (key: string) =>
+      current!.getOptionValueSource(key) === "cli" ? current!.getOptionValue(key) : undefined;
+    flag = levelFormat(given("json"), given("output"));
+  }
+  const format = flag ?? (await defaultFormat(context));
   context.format = format;
   return format;
 }
 
 /**
- * A best guess of the output format before commander has parsed anything, for
- * `--help` and for parse errors. Commands resolve the real one.
+ * The output format before commander has parsed anything, for `--help` and
+ * parse errors: `args` are walked down `program` with the same rules as
+ * {@link resolveOutputFormat}, so `bundle --output <path>` is not a format.
  */
-export async function guessOutputFormat(context: CliContext, args: string[]) {
-  const index = args.findIndex((arg) => arg === "--output");
-  if (args.includes("--json") || args.includes("--output=json") || args[index + 1] === "json") {
-    return "json";
+export async function guessOutputFormat(context: CliContext, program: Command, args: string[]) {
+  let current = program;
+  let found: OutputFormat | undefined;
+  let json: unknown;
+  let output: unknown;
+  const closeLevel = () => {
+    found = levelFormat(json, output) ?? found;
+    json = output = undefined;
+  };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (arg === "--") break;
+    if (arg.startsWith("-") && arg !== "-") {
+      const equals = arg.indexOf("=");
+      const name = equals > 0 ? arg.slice(0, equals) : arg;
+      const option = current.options.find((o) => o.long === name || o.short === name);
+      if (!option) continue;
+      let value: string | undefined = equals > 0 ? arg.slice(equals + 1) : undefined;
+      const next = args[index + 1];
+      if (value === undefined && (option.required || (option.optional && !next?.startsWith("-")))) {
+        value = next;
+        index++;
+      }
+      if (!formatOptions.has(option)) continue;
+      if (option.attributeName() === "json") json = true;
+      else output = value;
+      continue;
+    }
+    const child = current.commands.find((c) => c.name() === arg || c.aliases().includes(arg));
+    if (child) {
+      closeLevel();
+      current = child;
+    }
   }
-  if (index >= 0 || args.some((arg) => arg.startsWith("--output="))) return "human";
-  const env = context.runtime.env.DDF_OUTPUT;
-  if (env === "json" || env === "human") return env;
+  closeLevel();
+  if (found) return found;
   try {
-    return (await context.settings()).output ?? "human";
+    return await defaultFormat(context);
   } catch {
     return "human";
   }
