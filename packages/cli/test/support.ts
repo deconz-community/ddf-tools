@@ -1,4 +1,8 @@
 import { createHash, createECDH } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
 import process from "node:process";
 import { stripVTControlCharacters } from "node:util";
 import { vi } from "vite-plus/test";
@@ -76,5 +80,52 @@ export function captureOutput() {
     /** Values passed to `console.error`. */
     errors,
     restore: () => spies.forEach((spy) => spy.mockRestore()),
+  };
+}
+
+export interface CliRunOptions {
+  env?: Record<string, string | undefined>;
+  fetch?: typeof globalThis.fetch;
+  /** What the command reads on stdin. */
+  stdin?: string;
+  /** Whether stdin, stdout and stderr are terminals. Defaults to none. */
+  tty?: boolean;
+}
+
+/**
+ * Runs `ddf-tools` in process with everything injected: no real network,
+ * environment, terminal or user config. Each run gets its own config directory
+ * unless `DDF_TOOLS_CONFIG_DIR` is given.
+ */
+export async function runCli(args: string[], options: CliRunOptions = {}) {
+  const { runCli: run } = await import("../src/program.js");
+  const configDir =
+    options.env?.DDF_TOOLS_CONFIG_DIR ?? (await mkdtemp(join(tmpdir(), "ddf-cli-config-")));
+  let stdout = "";
+  let stderr = "";
+  const tty = options.tty ?? false;
+  const code = await run(["node", "ddf-tools", ...args], {
+    fetch:
+      options.fetch ??
+      (async () => {
+        throw new TypeError("No network in tests");
+      }),
+    env: { DDF_TOOLS_CONFIG_DIR: configDir, ...options.env },
+    stdin: Readable.from(options.stdin === undefined ? [] : [options.stdin]),
+    stdout: { write: (chunk: string) => void (stdout += chunk) },
+    stderr: { write: (chunk: string) => void (stderr += chunk) },
+    isTTY: { stdin: tty, stdout: tty, stderr: tty },
+    platform: process.platform,
+    homedir: configDir,
+  });
+  return {
+    code,
+    stdout,
+    stderr,
+    configDir,
+    /** stdout parsed as JSON. */
+    json: () => JSON.parse(stdout) as unknown,
+    /** stderr parsed as JSON. */
+    error: () => JSON.parse(stderr) as { error: Record<string, unknown> },
   };
 }

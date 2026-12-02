@@ -1,0 +1,425 @@
+import fs from "node:fs/promises";
+import type { EndpointDefinition, HttpMethod } from "@deconz-community/api-client/store";
+import { Command, Option } from "commander";
+import { z } from "zod";
+import { annotateCommand, annotateOption } from "../core/catalogue";
+import {
+  addOutputOptions,
+  addReadOnlyOption,
+  assertWritable,
+  commandLineOption,
+  resolveOutputFormat,
+  type CliContext,
+} from "../core/context";
+import { CliError, toFailure, usageError, type ErrorHints } from "../core/errors";
+import { writeNotice, writeResult } from "../core/output";
+import { readAll, type CliRuntime } from "../core/runtime";
+import {
+  coerce,
+  collectParams,
+  kebabCase,
+  parseBody,
+  planParameters,
+  type FlagPlan,
+  type ParameterPlan,
+} from "./parameters";
+
+/** The client of one command run. */
+export interface GroupClient {
+  /** Calls an endpoint with validated parameters. `raw` asks for the response as received. */
+  request(
+    endpoint: EndpointDefinition,
+    params: Record<string, unknown>,
+    options: { raw: boolean },
+  ): Promise<unknown>;
+  /** Turns a raw `api` path into the endpoint path the client expects. Defaults to as-is. */
+  rawPath?(path: string): string;
+}
+
+/** What one command run knows when it opens its client. */
+export interface Invocation {
+  /** An option given on the command line, at any level of the group. */
+  option: <T>(key: string) => T | undefined;
+  env: CliRuntime["env"];
+  fetch: CliRuntime["fetch"];
+  /** Writes a warning for the human on stderr. */
+  warn: (message: string) => void;
+}
+
+/**
+ * A group of commands generated from an entry point of the API client
+ * (`store`, later `gateway`). Every endpoint `<module>.<key>` that is not
+ * `internal` becomes `<group> <module> <key in kebab-case>`, next to the
+ * `<group> api` escape hatch.
+ */
+export interface EndpointGroup {
+  name: string;
+  aliases?: string[];
+  description: string;
+  /** The client's endpoint modules, by module name. Values that are not endpoints are ignored. */
+  modules: Record<string, Record<string, unknown>>;
+  /** Options accepted at every level of the group, such as `-s, --store-url`. Called once per command. */
+  options(): Option[];
+  /** Narrows which endpoints get a command. Internal endpoints never do. */
+  include?(endpoint: EndpointDefinition, name: { module: string; key: string }): boolean;
+  connect(invocation: Invocation): GroupClient;
+  /** How `<group> api <METHOD> <path>` reads `path`, shown in its help. */
+  rawPathHelp: string;
+  hints?: ErrorHints;
+}
+
+const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+function isEndpoint(value: unknown): value is EndpointDefinition {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "method" in value &&
+    "path" in value &&
+    "params" in value &&
+    "response" in value
+  );
+}
+
+function endpointsOf(group: EndpointGroup) {
+  return Object.entries(group.modules).flatMap(([module, members]) =>
+    Object.entries(members)
+      .filter((entry): entry is [string, EndpointDefinition] => isEndpoint(entry[1]))
+      .map(([key, endpoint]) => ({ module, key, endpoint })),
+  );
+}
+
+/** Options every command of the group accepts: the group's own, output and read-only. */
+function addGroupOptions(command: Command, group: EndpointGroup) {
+  for (const option of group.options()) command.addOption(option);
+  addOutputOptions(command);
+  addReadOnlyOption(command);
+  return command;
+}
+
+function sampleOf(definition: { sample?: unknown }): unknown {
+  return typeof definition.sample === "function"
+    ? (definition.sample as () => unknown)()
+    : definition.sample;
+}
+
+function shellWord(value: unknown): string {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
+}
+
+function exampleOf(path: string, plan: ParameterPlan): string | undefined {
+  const words = [path];
+  for (const { param, definition } of plan.positionals) {
+    const sample = sampleOf(definition);
+    words.push(sample === undefined ? `<${param}>` : shellWord(sample));
+  }
+  for (const flag of plan.flags) {
+    const sample = sampleOf(flag.definition);
+    if (sample === undefined) continue;
+    if (flag.shape.kind === "boolean") words.push(sample ? `--${flag.flag}` : `--no-${flag.flag}`);
+    else words.push(`--${flag.flag}`, shellWord(sample));
+  }
+  return words.length > 1 ? words.join(" ") : undefined;
+}
+
+function flagOptions(flag: FlagPlan): Option[] {
+  const { definition, shape } = flag;
+  if (shape.kind === "boolean" && !flag.repeatable) {
+    const on = new Option(`--${flag.flag}`, definition.description);
+    const off = new Option(`--no-${flag.flag}`, `Set ${flag.param} to false`);
+    annotateOption(on, { type: "boolean" });
+    return [on, off];
+  }
+  const option = new Option(
+    `--${flag.flag} <${shape.kind === "number" ? "number" : "value"}>`,
+    definition.description,
+  );
+  if (shape.choices) option.choices(shape.choices);
+  if (flag.repeatable) {
+    option.argParser((value: string, previous: unknown[] | undefined) => [
+      ...(previous ?? []),
+      value,
+    ]);
+  }
+  annotateOption(option, { type: shape.kind, repeatable: flag.repeatable });
+  return [option];
+}
+
+function addBodyOption(command: Command) {
+  const option = new Option(
+    "--body <json>",
+    "The request body as JSON: inline, @<file>, or - for stdin. Flags are merged on top.",
+  );
+  annotateOption(option, { type: "json" });
+  command.addOption(option);
+}
+
+/** Flag values given on the command line, typed, by parameter name. */
+function flagValues(command: Command, flags: FlagPlan[]): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const flag of flags) {
+    const key = new Option(`--${flag.flag}`).attributeName();
+    if (command.getOptionValueSource(key) !== "cli") continue;
+    const value = command.getOptionValue(key) as unknown;
+    values[flag.param] = Array.isArray(value)
+      ? value.map((item) => coerce(String(item), flag.shape))
+      : typeof value === "string"
+        ? coerce(value, flag.shape)
+        : value;
+  }
+  return values;
+}
+
+function bodyReader(runtime: CliRuntime) {
+  return {
+    file: (path: string) => fs.readFile(path, "utf8"),
+    stdin: () => readAll(runtime.stdin),
+  };
+}
+
+function invocation(command: Command, runtime: CliRuntime): Invocation {
+  return {
+    option: (key) => commandLineOption(command, key),
+    env: runtime.env,
+    fetch: runtime.fetch,
+    warn: (message) => writeNotice(runtime, `Warning: ${message}`),
+  };
+}
+
+/**
+ * Runs a command body; any failure becomes a `CliError` carrying the group's
+ * hints, so the program reports it with the right exit code.
+ */
+async function reporting(group: EndpointGroup, run: () => Promise<void>) {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    const failure = toFailure(error, group.hints);
+    throw new CliError({
+      exitCode: failure.exitCode,
+      kind: failure.kind,
+      code: failure.code ?? undefined,
+      message: failure.message,
+      hint: failure.hint ?? undefined,
+    });
+  }
+}
+
+function endpointCommand(
+  group: EndpointGroup,
+  context: CliContext,
+  name: { module: string; key: string },
+  endpoint: EndpointDefinition,
+): Command {
+  const plan = planParameters(endpoint);
+  const command = new Command(kebabCase(name.key)).description(endpoint.description);
+  for (const { param, definition } of plan.positionals) {
+    command.argument(`<${param}>`, definition.description);
+  }
+  for (const flag of plan.flags) {
+    for (const option of flagOptions(flag)) command.addOption(option);
+  }
+  if (plan.body) addBodyOption(command);
+  addGroupOptions(command, group);
+
+  const path = `ddf-tools ${group.name} ${name.module} ${command.name()}`;
+  const example = exampleOf(path, plan);
+  if (example) command.addHelpText("after", `\nExample:\n  ${example}`);
+
+  annotateCommand(command, {
+    destructive: endpoint.destructive,
+    endpoint: { method: endpoint.method, path: endpoint.path },
+    arguments: Object.fromEntries(
+      plan.positionals
+        .filter(({ definition }) => definition.resource)
+        .map(({ param, definition }) => [param, { resource: definition.resource }]),
+    ),
+    body: plan.body,
+  });
+
+  command.action(async (...args: unknown[]) => {
+    const self = args.at(-1) as Command;
+    await reporting(group, async () => {
+      const { runtime } = context;
+      const format = await resolveOutputFormat(context, self);
+      if (endpoint.method !== "GET") {
+        assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
+      }
+      const bodyFlag = self.getOptionValue("body") as string | undefined;
+      const params = collectParams(plan, {
+        positionals: self.processedArgs as string[],
+        flags: flagValues(self, plan.flags),
+        body: bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime)),
+      });
+      const client = group.connect(invocation(self, runtime));
+      const data = await client.request(endpoint, params, { raw: false });
+      writeResult(runtime, format, data, { columns: endpoint.display?.columns });
+    });
+  });
+  return command;
+}
+
+/** `--param key=value`, repeatable. */
+function collectParam(value: string, previous: Record<string, string> = {}) {
+  const index = value.indexOf("=");
+  if (index <= 0) {
+    throw usageError(`Invalid --param "${value}".`, "Write it as --param key=value.");
+  }
+  return { ...previous, [value.slice(0, index)]: value.slice(index + 1) };
+}
+
+function namedParams(endpoint: EndpointDefinition, given: Record<string, string>) {
+  const plan = planParameters(endpoint);
+  const shapes = new Map(plan.flags.map((flag) => [flag.param, flag]));
+  const params: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(given)) {
+    const flag = shapes.get(key);
+    params[key] = flag
+      ? flag.repeatable
+        ? [coerce(value, flag.shape)]
+        : coerce(value, flag.shape)
+      : value;
+  }
+  return params;
+}
+
+function rawEndpoint(method: HttpMethod, path: string, body: Record<string, unknown> | undefined) {
+  return {
+    method,
+    path,
+    category: "api",
+    destructive: false,
+    description: `${method} ${path}`,
+    params: Object.fromEntries(
+      Object.keys(body ?? {}).map((key) => [
+        key,
+        { in: "body" as const, schema: z.unknown(), description: key },
+      ]),
+    ),
+    response: { type: "json" as const, schema: z.unknown() },
+  } satisfies EndpointDefinition;
+}
+
+function apiCommand(group: EndpointGroup, context: CliContext): Command {
+  const named = new Map(
+    endpointsOf(group)
+      // Form parameters (files) cannot be given as `--param`: those endpoints
+      // have hand-written commands.
+      .filter(
+        ({ endpoint }) =>
+          !endpoint.internal && !Object.values(endpoint.params).some((p) => p.in === "form"),
+      )
+      .map(({ module, key, endpoint }) => [`${module}.${key}`, endpoint]),
+  );
+  const command = new Command("api")
+    .description(
+      "Call any endpoint: a raw path (`api GET <path>`) or a named endpoint (`api <module.key> --param k=v`). The output is always JSON.",
+    )
+    .argument("<target>", "An HTTP method followed by a path, or a named endpoint (module.key)")
+    .argument("[path]", "The raw path, after the method")
+    .addOption(
+      new Option("--param <key=value>", "A parameter of a named endpoint, repeatable").argParser(
+        collectParam,
+      ),
+    );
+  addBodyOption(command);
+  command.addOption(new Option("--raw", "Print the response as received, not normalized"));
+  addGroupOptions(command, group);
+  command.addHelpText(
+    "after",
+    `\nRaw paths: ${group.rawPathHelp}\nNamed endpoints: ${[...named.keys()].join(", ")}`,
+  );
+  annotateCommand(command, { destructive: false });
+
+  command.action(async (target: string, path: string | undefined, _options, self: Command) => {
+    await reporting(group, async () => {
+      const { runtime } = context;
+      await resolveOutputFormat(context, self);
+      const bodyFlag = self.getOptionValue("body") as string | undefined;
+      const body =
+        bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
+      const raw = self.getOptionValue("raw") === true;
+      const client = group.connect(invocation(self, runtime));
+
+      let endpoint: EndpointDefinition;
+      let params: Record<string, unknown>;
+      const method = target.toUpperCase() as HttpMethod;
+      if (METHODS.includes(method) && target === method) {
+        if (!path?.startsWith("/")) {
+          throw usageError(`Give the path after ${method}, starting with "/".`, group.rawPathHelp);
+        }
+        if (self.getOptionValue("param") !== undefined) {
+          throw usageError(
+            "--param only applies to a named endpoint.",
+            "Put the values in the path or in --body.",
+          );
+        }
+        if (method === "GET" && body) {
+          throw usageError("A GET request has no body.", "Put query parameters in the path.");
+        }
+        endpoint = rawEndpoint(method, client.rawPath?.(path) ?? path, body);
+        params = { ...body };
+      } else {
+        const found = named.get(target);
+        if (!found) {
+          throw usageError(
+            `Unknown endpoint "${target}".`,
+            `Use an HTTP method and a path, or one of: ${[...named.keys()].join(", ")}.`,
+            "unknown_endpoint",
+          );
+        }
+        if (path !== undefined) {
+          throw usageError(
+            `A named endpoint takes no path ("${path}").`,
+            "Give its parameters with --param key=value.",
+          );
+        }
+        if (found.response.type === "blob") {
+          throw usageError(
+            `${target} returns a file, which api cannot print as JSON.`,
+            "Use the generated command for this endpoint.",
+          );
+        }
+        endpoint = found;
+        params = {
+          ...body,
+          ...namedParams(found, (self.getOptionValue("param") as Record<string, string>) ?? {}),
+        };
+      }
+      if (endpoint.method !== "GET") {
+        assertWritable(self, runtime.env, `call ${endpoint.method} ${endpoint.path}`);
+      }
+      const data = await client.request(endpoint, params, { raw });
+      writeResult(runtime, "json", data ?? null);
+    });
+  });
+  return command;
+}
+
+/**
+ * Builds `<group>` and its commands: one subcommand per module that has at
+ * least one generated endpoint, plus `api`.
+ */
+export function createGroupCommand(group: EndpointGroup, context: CliContext): Command {
+  const root = new Command(group.name).description(group.description);
+  if (group.aliases) root.aliases(group.aliases);
+  addGroupOptions(root, group);
+
+  const modules = new Map<string, Command>();
+  for (const { module, key, endpoint } of endpointsOf(group)) {
+    if (endpoint.internal) continue;
+    if (group.include && !group.include(endpoint, { module, key })) continue;
+    let parent = modules.get(module);
+    if (!parent) {
+      parent = addGroupOptions(new Command(module).description(endpoint.category), group);
+      modules.set(module, parent);
+      root.addCommand(parent);
+    }
+    parent.addCommand(endpointCommand(group, context, { module, key }, endpoint));
+  }
+  if (modules.has("api")) throw new Error(`${group.name}: a module cannot be named "api".`);
+  root.addCommand(apiCommand(group, context));
+  return root;
+}

@@ -2,7 +2,10 @@ import type { Source, ValidationError } from "@deconz-community/ddf-bundler";
 import fs from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { type Command, program } from "@commander-js/extra-typings";
+import { type Command as TypedCommand, program } from "@commander-js/extra-typings";
+import type { Command } from "commander";
+import { assertWritable } from "./core/context";
+import { resolveStoreUrl } from "./store/url";
 import {
   buildFromFiles,
   createSource,
@@ -30,10 +33,11 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T/;
 
 export interface BundleCommandDependencies {
   fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
 }
 
 export function bundleCommand(
-  root: Command = program,
+  root: TypedCommand = program,
   dependencies: BundleCommandDependencies = {},
 ) {
   root
@@ -52,11 +56,11 @@ export function bundleCommand(
     )
     .option("--upload", "Upload the bundle to the store after creating it", false)
     .option(
-      "--store-url <url>",
-      "Use a custom store URL instead of the default",
-      "https://ddf.cryonet.io",
+      "-s, --store-url <url>",
+      "The store to upload to (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
     )
     .option("--store-token <token>", "Authentication token")
+    .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
     .option("--store-bundle-status <status>", "Status of the bundle (alpha, beta, stable)", "alpha")
     .option(
       "--file-modified-method <method>",
@@ -64,14 +68,18 @@ export function bundleCommand(
       "gitlog",
     )
     .option("--debug", "Enable debug log", false)
-    .action(async (input, options) => {
+    .action(async (input, options, command) => {
+      const env = dependencies.env ?? process.env;
+      if (options.upload) {
+        assertWritable(command as unknown as Command, env, "upload bundles to the store");
+      }
+      const storeUrl = resolveStoreUrl(options.storeUrl, env);
       const {
         output,
         generic,
         validate,
         privateKey,
         upload,
-        storeUrl,
         storeToken,
         storeBundleStatus,
         fileModifiedMethod,

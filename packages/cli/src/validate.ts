@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { program } from "@commander-js/extra-typings";
+import { type Command, program } from "@commander-js/extra-typings";
 import { createValidator } from "@deconz-community/ddf-validator";
 import chalk from "chalk";
 import glob from "fast-glob";
@@ -12,8 +12,8 @@ interface FileDefinition {
   data: Record<string, unknown>;
 }
 
-export function validateCommand() {
-  program
+export function validateCommand(root: Command = program) {
+  root
     .command("validate")
     .description("Validate DDF files")
     .requiredOption("-d, --directory <path>", "Directory to validate")

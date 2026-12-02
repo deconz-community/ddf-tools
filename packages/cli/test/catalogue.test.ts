@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vite-plus/test";
+import { runCli } from "./support.js";
+
+interface Entry {
+  name: string;
+  command: string;
+  description: string;
+  aliases?: string[];
+  destructive?: boolean;
+  commands?: Entry[];
+  arguments?: Array<Record<string, unknown>>;
+  options?: Array<Record<string, unknown>>;
+  body?: unknown;
+}
+
+async function catalogue(args: string[]) {
+  const result = await runCli([...args, "--help", "--json"]);
+  expect(result.code).toBe(0);
+  expect(result.stderr).toBe("");
+  return result.json() as Entry;
+}
+
+const names = (entry: Entry) => entry.commands?.map((child) => child.name);
+
+describe("--help --json", () => {
+  it("lists the store modules and commands with description and destructive", async () => {
+    const store = await catalogue(["store"]);
+
+    expect(store.aliases).toBeUndefined();
+    expect(names(store)).toEqual(["bundle", "health", "user", "api"]);
+    expect(store.commands?.[0]).toEqual({
+      name: "bundle",
+      command: "ddf-tools store bundle",
+      description: "Bundles",
+      commands: [
+        expect.objectContaining({
+          name: "search",
+          description: expect.any(String),
+          destructive: false,
+        }),
+        expect.objectContaining({ name: "get", destructive: false }),
+        expect.objectContaining({ name: "versions", destructive: false }),
+      ],
+    });
+  });
+
+  it("gives a command's positionals, flags and body", async () => {
+    const get = await catalogue(["store", "bundle", "get"]);
+    const search = await catalogue(["store", "bundle", "search"]);
+
+    expect(get).toMatchObject({
+      command: "ddf-tools store bundle get",
+      destructive: false,
+      endpoint: { method: "GET", path: "/v1/bundles/:id" },
+      arguments: [{ name: "id", required: true, resource: "bundle" }],
+      body: null,
+    });
+    expect(search.options).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "--limit", type: "number" }),
+        expect.objectContaining({ name: "--show-deprecated", type: "boolean" }),
+        expect.objectContaining({ name: "--store-url", short: "-s" }),
+        expect.objectContaining({ name: "--output", choices: ["human", "json"] }),
+      ]),
+    );
+  });
+
+  it("works at the top level and for hand-written commands", async () => {
+    const root = await catalogue([]);
+    const settings = await catalogue(["settings", "set"]);
+
+    expect(names(root)).toEqual(
+      expect.arrayContaining(["validate", "bundle", "bulk", "settings", "store"]),
+    );
+    expect(settings).toMatchObject({
+      command: "ddf-tools settings set",
+      arguments: [{ name: "key" }, { name: "value" }],
+    });
+  });
+
+  it("follows DDF_OUTPUT too", async () => {
+    const result = await runCli(["store", "--help"], { env: { DDF_OUTPUT: "json" } });
+
+    expect((result.json() as Entry).command).toBe("ddf-tools store");
+  });
+
+  it("keeps the store catalogue stable (update the snapshot on purpose only)", async () => {
+    const result = await runCli(["store", "--help", "--json"]);
+
+    await expect(result.stdout).toMatchFileSnapshot("__snapshots__/store-help.json");
+  });
+});
+
+describe("a group without its subcommand", () => {
+  it("exits 2 with an error, not the catalogue, in JSON", async () => {
+    const result = await runCli(["store", "bundle", "--json"]);
+
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.error().error).toMatchObject({ kind: "usage", code: "missing_subcommand" });
+  });
+});

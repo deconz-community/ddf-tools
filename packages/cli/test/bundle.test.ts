@@ -1,11 +1,11 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import process from "node:process";
 import { join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { bundleCommand } from "../src/bundle.js";
-import { captureOutput, createStoreWithAuthor, storeUrl } from "./support.js";
+import { captureOutput, createStoreWithAuthor, runCli, storeUrl } from "./support.js";
 
 const devices = resolve(import.meta.dirname, "../../vscode-extension/sample-data/devices");
 const cleanups: Array<() => unknown> = [];
@@ -49,7 +49,7 @@ async function setup() {
   /** Spinner and console lines, with the temporary directory replaced by `<dir>`. */
   const lines = () => output.stderr.map((line) => line.replaceAll(directory, "<dir>"));
 
-  return { ...author, output, run, bundleIds, lines };
+  return { ...author, output, run, bundleIds, lines, directory };
 }
 
 // Each test builds and validates a real bundle, which is slow when the whole suite runs.
@@ -138,5 +138,31 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
       "✖ You must provide both --store-url and --store-token when using --upload",
     ]);
     expect(bundleIds()).toEqual([]);
+  });
+});
+
+describe("bundle --output <path>", { timeout: 30_000 }, () => {
+  it("still writes the bundle to a directory next to the global --output <human|json>", async () => {
+    const { directory, output } = await setup();
+    output.restore();
+    const out = await mkdtemp(join(tmpdir(), "ddf-cli-bundle-out-"));
+    cleanups.push(() => rm(out, { recursive: true, force: true }));
+    const ddf = join(directory, "ikea/starkvind_air_purifier.json");
+
+    for (const flag of ["-o", "--output"]) {
+      const result = await runCli([
+        "--output",
+        "json",
+        "bundle",
+        ddf,
+        flag,
+        out,
+        "--file-modified-method",
+        "mtime",
+      ]);
+      expect([result.code, result.stderr], flag).toEqual([0, ""]);
+    }
+
+    expect((await readdir(out)).filter((name) => name.endsWith(".ddb"))).toHaveLength(1);
   });
 });

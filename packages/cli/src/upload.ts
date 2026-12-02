@@ -9,19 +9,20 @@ import {
   type StoreUploadState,
 } from "@deconz-community/api-client/store";
 import glob from "fast-glob";
+import { resolveStoreUrl } from "./store/url";
 
-const defaultStoreUrl = "https://ddf.cryonet.io";
 const uploadBatchSize = 100;
 
 export interface UploadCommandDependencies {
   fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
   readFile?: (path: string) => Promise<Uint8Array>;
   out?: (message: string) => void;
   error?: (message: string) => void;
 }
 
 interface UploadOptions {
-  storeUrl: string;
+  storeUrl?: string;
   storeToken?: string;
   state: StoreUploadState;
 }
@@ -67,7 +68,7 @@ export async function uploadBundlePaths(
   }
 
   const client = createStoreClient({
-    baseUrl: options.storeUrl,
+    baseUrl: resolveStoreUrl(options.storeUrl, dependencies.env ?? process.env),
     token: options.storeToken,
     fetch: dependencies.fetch,
   });
@@ -117,7 +118,10 @@ export async function uploadBundlePaths(
 function addUploadOptions(command: Command) {
   return command
     .argument("<path>", "DDB bundle file or directory")
-    .option("--store-url <url>", "Store API URL", defaultStoreUrl)
+    .option(
+      "--store-url <url>",
+      "Store API URL (default: DDF_STORE_URL, then https://ddf.cryonet.io)",
+    )
     .option("--store-token <token>", "Store API token")
     .option("--state <state>", "Upload state (alpha, beta, stable)", "alpha");
 }
