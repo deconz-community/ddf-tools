@@ -62,7 +62,7 @@ export interface ApiClient<Options extends BaseClientOptions> {
 export interface TransportHooks<Options extends BaseClientOptions> {
   /** Adds the entry point's headers and credentials mode. */
   prepare(request: { method: string; headers: Headers; options: Options }): {
-    credentials?: RequestCredentials;
+    credentials?: RequestInit["credentials"];
   };
   /**
    * Turns a non-2xx response into an `ApiError`. A failure while reading the
