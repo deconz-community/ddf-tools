@@ -8,7 +8,7 @@ import {
   type StoreUploadState,
 } from "@deconz-community/api-client/store";
 import glob from "fast-glob";
-import { usageError } from "../core/errors";
+import { CliError, ExitCode, usageError } from "../core/errors";
 
 /** The store accepts at most this many files per upload request. */
 const BATCH_SIZE = 100;
@@ -111,6 +111,23 @@ export async function publishBundles(
     results.push(...merge(loaded, answers));
   }
   return results;
+}
+
+/**
+ * The failure a publish ends with: none when every file is published, exit
+ * code 6 (`upload_partial`) for some, 1 (`upload_failed`) for none.
+ */
+export function publishFailure(results: PublishResult[]): CliError | undefined {
+  const failed = results.filter((result) => !result.success).length;
+  if (failed === 0) return undefined;
+  const partial = failed < results.length;
+  return new CliError({
+    exitCode: partial ? ExitCode.partial : ExitCode.failure,
+    kind: "store",
+    code: partial ? "upload_partial" : "upload_failed",
+    message: `${failed} of ${results.length} bundle${results.length === 1 ? "" : "s"} not uploaded.`,
+    hint: "Each file's error is in the results; a bundle already on the store fails with bundle_hash_already_exists.",
+  });
 }
 
 /** The batch's results in source order: read failures as they are, the store's answers in between. */

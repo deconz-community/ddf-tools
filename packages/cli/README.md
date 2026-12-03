@@ -51,6 +51,19 @@ ddf-tools validate --help
 ddf-tools validate --directory /path/to/ddf
 ```
 
+It exits 0 when every file is valid, 1 when a file is invalid (bad JSON, or rejected by the
+validator), and 2 when the directory is missing or holds no JSON file. Files with an unknown
+schema, or with `ddfvalidate: false`, are skipped. `--json` prints, also when files are invalid:
+
+```json
+{
+  "validator": "2.38.1",
+  "checked": 32,
+  "skipped": [{ "file": "…", "reason": "unknown_schema" }],
+  "errors": [{ "file": "…", "message": "…" }]
+}
+```
+
 #### Bundle
 
 The bundle command will bundle the DDFs from the given json DDF source file.
@@ -60,8 +73,24 @@ Make sure the DDFs are valid before bundling them.
 ddf-tools bundle --help
 ddf-tools bundle -o ./output/ devices/ikea/starkvind_air_purifier.json
 ddf-tools bundle -o ./output/ devices/
-ddf-tools bundle --upload --store-token <token> devices/
+ddf-tools bundle --upload devices/
 ```
+
+Written bundles and upload URLs go to stdout, one line each; progress, warnings and per-file
+upload failures go to stderr. Validation errors do not fail the command: they are embedded in the
+bundle, with a warning.
+
+Exit codes: 0 when every bundle is built (and written or uploaded); 1 when a DDF cannot be
+bundled or written, or when the store refuses every bundle; 2 for usage errors (neither `--upload`
+nor `-o`, a missing path, an unknown status or method, no generic directory, `--read-only` with
+`--upload`); 3, 4 or 5 when the store refuses the token, is not found or cannot be reached; 6 when
+the store takes only some of the bundles. `--upload` reports each bundle like `store bundle upload`.
+
+`--json` turns on JSON output; `--output` cannot, because it is the output directory here (as are
+`DDF_OUTPUT=json` and the `output` setting). It prints
+`{ "bundles": [{ source, name, hash, validation, path? }], "results"?: [...] }`, where `validation`
+is `success`, `error` or `skipped` (`--no-validate`), `path` is set with `-o`, and `results` is the
+per-file upload result of `store bundle upload`, with `--upload` only.
 
 ##### Argument <path> (required)
 
@@ -149,6 +178,14 @@ store account.
 `bulk uuid` also accepts `-s, --store-url` and is refused by `--read-only` or `DDF_READ_ONLY=1`,
 because it reserves UUIDs on the store.
 
+Each updated file is printed on stdout (`<file>: <uuid>`); skipped and invalid files go to stderr.
+It exits 0 when every DDF without a UUID gets one (or none lacks one), 6 when some files are not
+valid JSON and the others are updated, 1 when every file to edit is invalid, 2 for a missing path
+or more than 100 files to edit, and 3, 4 or 5 when the store refuses the call, is not found or
+cannot be reached. `--json` prints
+`{ "updated": [{ file, uuid }], "skipped": [{ file, reason }], "invalid": [{ file, message }] }`,
+where `reason` is `has_uuid` or `not_a_ddf`.
+
 #### Store accounts
 
 `ddf-tools auth … --store` manages store accounts, one per store URL, with a default one. They are
@@ -227,7 +264,7 @@ ddf-tools store health get
 
 `--output <human|json>` (or `--json`) chooses the format; if it is given at several levels, the
 one closest to the command wins. Without it the CLI uses `DDF_OUTPUT`, then the `output` setting,
-then `human`. stdout carries only the data; notices go to stderr.
+then `human`. stdout carries only the data; spinners, warnings and notices go to stderr.
 Colors are used only on a terminal, and never with `NO_COLOR`.
 
 | Code | Meaning                                 |
@@ -239,8 +276,21 @@ Colors are used only on a terminal, and never with `NO_COLOR`.
 | 4    | Not found                               |
 | 5    | Network or timeout                      |
 | 6    | Partial success                         |
+| 7    | `watch --until` condition not met       |
 
-In JSON, a failure is written to stderr as `{ "error": { kind, code, message, hint } }`.
+Code 7 comes with `gateway … watch --until`. A 401 or 403 from the store exits 3 with a hint that
+names `auth login --store`.
+
+Failures that stay on your machine follow one rule: a problem with the command line exits 2 (a
+missing path, a directory without input files, an unknown option value, incompatible options),
+a problem with the files themselves exits 1 (invalid DDF or JSON, a bundle that cannot be built,
+a file that cannot be written). This holds for `validate`, `bundle` and `bulk uuid`.
+
+In JSON, a failure is written to stderr as one line, `{ "error": { kind, code, message, hint } }`,
+and stdout carries only the data. Besides the API kinds (`network`, `http`, `store`, `parse`),
+`kind` is `usage`, `policy`, `auth`, `config`, `validation` (invalid local files), `filesystem`
+(a local file cannot be written) or `internal`. When some files fail, `validate`, `bundle --upload`
+and `bulk uuid` still write their result on stdout, so the per-file details are there.
 
 #### Catalogue
 

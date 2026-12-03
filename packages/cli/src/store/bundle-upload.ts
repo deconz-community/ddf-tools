@@ -4,9 +4,9 @@ import type { StoreClient, StoreUploadState } from "@deconz-community/api-client
 import { Command, Option } from "commander";
 import { annotateCommand } from "../core/catalogue";
 import { assertWritable, resolveOutputFormat, type CliContext } from "../core/context";
-import { CliError, ExitCode, rethrowWithHints, type ErrorHints } from "../core/errors";
+import { rethrowWithHints, type ErrorHints } from "../core/errors";
 import { writeNotice, writeResult } from "../core/output";
-import { collectBundleFiles, publishBundles, type PublishResult } from "./publish";
+import { collectBundleFiles, publishBundles, publishFailure, type PublishResult } from "./publish";
 
 const STATES = ["alpha", "beta", "stable"] as const satisfies StoreUploadState[];
 
@@ -24,20 +24,6 @@ function writeHuman(context: CliContext, results: PublishResult[], state: StoreU
     else
       writeNotice(runtime, `${result.file} failed: ${result.error.code} - ${result.error.message}`);
   }
-}
-
-/** 0 when every file is published, 6 for some, 1 for none. */
-function failureOf(results: PublishResult[]): CliError | undefined {
-  const failed = results.filter((result) => !result.success).length;
-  if (failed === 0) return undefined;
-  const partial = failed < results.length;
-  return new CliError({
-    exitCode: partial ? ExitCode.partial : ExitCode.failure,
-    kind: "store",
-    code: partial ? "upload_partial" : "upload_failed",
-    message: `${failed} of ${results.length} bundle${results.length === 1 ? "" : "s"} not uploaded.`,
-    hint: "Each file's error is in the results; a bundle already on the store fails with bundle_hash_already_exists.",
-  });
 }
 
 /**
@@ -84,7 +70,7 @@ export function bundleUploadCommand(context: CliContext, options: BundleUploadOp
       );
       if (format === "json") writeResult(runtime, "json", { results });
       else writeHuman(context, results, state);
-      const failure = failureOf(results);
+      const failure = publishFailure(results);
       if (failure) throw failure;
     });
   });

@@ -1,34 +1,65 @@
-import type { Command } from "@commander-js/extra-typings";
-import type { Command as UntypedCommand } from "commander";
-import process from "node:process";
 import fs from "node:fs/promises";
-import { program } from "@commander-js/extra-typings";
+import path from "node:path";
 import { setJSONUuid } from "@deconz-community/ddf-bundler";
 import { createStoreClient, uuid } from "@deconz-community/api-client/store";
+import { Command } from "commander";
 import glob from "fast-glob";
 import { z } from "zod";
-import type { ConfigFile } from "./core/config";
-import { assertWritable } from "./core/context";
+import {
+  addOutputOptions,
+  addReadOnlyOption,
+  assertWritable,
+  resolveOutputFormat,
+  type CliContext,
+} from "./core/context";
+import { CliError, ExitCode, rethrowWithHints, usageError } from "./core/errors";
+import { plural, writeNotice, writeResult } from "./core/output";
 import { readStoreAccounts } from "./store/accounts";
+import { STORE_HINTS } from "./store/group";
 import { resolveStoreTarget } from "./store/target";
 import { DEFAULT_STORE_URL } from "./store/url";
 
-export interface BulkCommandDependencies {
-  fetch?: typeof fetch;
-  env?: Record<string, string | undefined>;
-  /** Where saved store accounts are read from; none without it. */
-  config?: ConfigFile;
+/** The store reserves at most this many UUIDs per call. */
+const MAX_FILES = 100;
+
+/** What `bulk uuid --json` prints. */
+export interface BulkUuidResult {
+  updated: Array<{ file: string; uuid: string }>;
+  skipped: Array<{ file: string; reason: "has_uuid" | "not_a_ddf" }>;
+  invalid: Array<{ file: string; message: string }>;
 }
 
-export function bulkCommand(root: Command = program, dependencies: BulkCommandDependencies = {}) {
-  const bulk = root.command("bulk").description("Bulk operations on DDF files.");
+const SKIP_REASONS = {
+  has_uuid: "it already has a UUID",
+  not_a_ddf: "it is not a DDF (devcap1.schema.json)",
+} as const;
 
-  bulkUUIDCommand(bulk, dependencies);
+const minimumSchema = z.object({ schema: z.string(), uuid: z.string().optional() });
+
+/** `input` itself when it is a file, else the `.json` files under it, sorted. */
+async function findInputFiles(input: string, cwd: string): Promise<string[]> {
+  const stat = await fs.stat(path.resolve(cwd, input)).catch(() => undefined);
+  if (!stat) {
+    throw usageError(
+      `No such file or directory: ${input}.`,
+      "Give a DDF file or a directory that holds DDFs.",
+      "path_not_found",
+    );
+  }
+  if (!stat.isDirectory()) return [input];
+  const files = await glob("**/*.json", { cwd: path.resolve(cwd, input) });
+  return files.sort().map((file) => path.join(input, file));
 }
 
-export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDependencies = {}) {
-  command
-    .command("uuid")
+export function bulkCommand(context: CliContext): Command {
+  const bulk = new Command("bulk").description("Bulk operations on DDF files.");
+  addOutputOptions(bulk);
+  bulk.addCommand(bulkUuidCommand(context));
+  return bulk;
+}
+
+export function bulkUuidCommand(context: CliContext): Command {
+  const command = new Command("uuid")
     .description("Add missing UUID on DDF file.")
     .argument("<path>", "Source DDF file / directory")
     .option(
@@ -38,96 +69,111 @@ export function bulkUUIDCommand(command: Command, dependencies: BulkCommandDepen
     .option(
       "--store-token <token>",
       "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
-    )
-    .option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)")
-    .action(async (input, options, self) => {
-      const env = dependencies.env ?? process.env;
-      // UUIDs are reserved on the store, which is a remote write.
-      assertWritable(self as unknown as UntypedCommand, env, "reserve DDF UUIDs on the store");
-      // The token is sent when one is known, never required before the call.
-      const { url: storeUrl, token: storeToken } = resolveStoreTarget({
-        url: options.storeUrl,
-        token: options.storeToken,
-        env,
-        accounts: await readStoreAccounts(dependencies.config),
-      });
+    );
+  addReadOnlyOption(command);
+  addOutputOptions(command);
+  command.addHelpText(
+    "after",
+    [
+      "",
+      `Exit codes: 0 when every DDF without a UUID gets one (or none lacks one); 6 when some`,
+      "files are not valid JSON and the others are updated; 1 when every file to edit is invalid;",
+      `2 for a missing path or more than ${MAX_FILES} files to edit; 3, 4 or 5 when the store refuses`,
+      "the call, cannot find it, or cannot be reached.",
+      "",
+      "--json prints { updated: [{ file, uuid }], skipped: [{ file, reason }], invalid: [{ file, message }] }.",
+    ].join("\n"),
+  );
 
-      // Generate input file list
-      const inputFiles: string[] = [];
-      {
-        const inputStat = await fs.stat(input);
-        if (inputStat.isFile()) {
-          inputFiles.push(input);
-        } else if (inputStat.isDirectory()) {
-          inputFiles.push(...(await glob(`${input}/**/*.json`)));
-        } else {
-          console.warn("Input must be a file or directory");
-          return;
+  command.action(
+    async (input: string, options: { storeUrl?: string; storeToken?: string }, self: Command) => {
+      await rethrowWithHints(STORE_HINTS, async () => {
+        const { runtime } = context;
+        const format = await resolveOutputFormat(context, self);
+        // UUIDs are reserved on the store, which is a remote write.
+        assertWritable(self, runtime.env, "reserve DDF UUIDs on the store");
+
+        const result: BulkUuidResult = { updated: [], skipped: [], invalid: [] };
+        const toEdit: Array<{ file: string; content: string }> = [];
+        for (const file of await findInputFiles(input, runtime.cwd)) {
+          let content: string;
+          let data: z.infer<typeof minimumSchema>;
+          try {
+            content = await fs.readFile(path.resolve(runtime.cwd, file), "utf8");
+            data = minimumSchema.parse(JSON.parse(content));
+          } catch (error) {
+            const message = error instanceof z.ZodError ? "No schema field." : String(error);
+            result.invalid.push({ file, message: `Not a valid DDF file: ${message}` });
+            continue;
+          }
+          if (data.schema !== "devcap1.schema.json")
+            result.skipped.push({ file, reason: "not_a_ddf" });
+          else if (data.uuid) result.skipped.push({ file, reason: "has_uuid" });
+          else toEdit.push({ file, content });
         }
-      }
 
-      const minimumSchema = z.object({
-        schema: z.string(),
-        uuid: z.string().optional(),
-      });
+        if (toEdit.length > MAX_FILES) {
+          throw usageError(
+            `${toEdit.length} files to edit, more than the ${MAX_FILES} the store reserves at once.`,
+            "Run it on smaller directories.",
+            "too_many_files",
+          );
+        }
 
-      const filesToEdit = (
-        await Promise.all(
-          inputFiles.map(async (inputFile) => {
-            const content = await fs.readFile(inputFile, "utf-8");
-            const data = (() => {
-              try {
-                return minimumSchema.parse(JSON.parse(content));
-              } catch {
-                console.error(`Invalid DDF file at ${inputFile}`);
-                return undefined;
-              }
-            })();
-
-            if (!data) return;
-
-            if (data.schema !== "devcap1.schema.json") {
-              console.log(`Skip file with invalid schema (${data.schema}) at ${inputFile}`);
-              return;
+        if (toEdit.length > 0) {
+          const target = resolveStoreTarget({
+            url: options.storeUrl,
+            token: options.storeToken,
+            env: runtime.env,
+            accounts: await readStoreAccounts(context.config),
+          });
+          const client = createStoreClient({
+            baseUrl: target.url,
+            token: target.token,
+            fetch: runtime.fetch,
+          });
+          const { uuids } = await client.request(uuid.generate, { count: toEdit.length });
+          for (const [index, { file, content }] of toEdit.entries()) {
+            const value = uuids[index]!;
+            try {
+              await fs.writeFile(path.resolve(runtime.cwd, file), setJSONUuid(content, value));
+            } catch (error) {
+              throw new CliError({
+                exitCode: ExitCode.failure,
+                kind: "filesystem",
+                code: "write_failed",
+                message: `Cannot write ${file}: ${error instanceof Error ? error.message : String(error)}`,
+                hint: "Check the file's permissions, then run bulk uuid again.",
+              });
             }
+            result.updated.push({ file, uuid: value });
+          }
+        }
 
-            if (data.uuid) {
-              console.log(`Skip file with existing UUID (${data.uuid}) at ${inputFile}`);
-              return;
-            }
+        if (format === "json") writeResult(runtime, "json", result);
+        else {
+          for (const { file, reason } of result.skipped)
+            writeNotice(runtime, `Skipped ${file}: ${SKIP_REASONS[reason]}`);
+          for (const { file, message } of result.invalid)
+            writeNotice(runtime, `${file}: ${message}`);
+          for (const { file, uuid: value } of result.updated)
+            runtime.stdout.write(`${file}: ${value}\n`);
+          if (toEdit.length === 0 && result.invalid.length === 0)
+            writeNotice(runtime, "No files to edit.");
+        }
 
-            return [inputFile, content];
-          }),
-        )
-      ).filter((data): data is [string, string] => data !== undefined);
-
-      // console.log({ filesToEdit })
-
-      if (filesToEdit.length === 0) {
-        console.log("No files to edit.");
-        return;
-      }
-
-      if (filesToEdit.length > 100) {
-        console.error("Too many files to edit. Please limit to 100 files.");
-        return;
-      }
-
-      const client = createStoreClient({
-        baseUrl: storeUrl,
-        token: storeToken,
-        fetch: dependencies.fetch,
+        if (result.invalid.length > 0) {
+          const partial = result.updated.length > 0;
+          throw new CliError({
+            exitCode: partial ? ExitCode.partial : ExitCode.failure,
+            kind: "validation",
+            code: partial ? "uuid_partial" : "invalid_files",
+            message: `${plural(result.invalid.length, "file")} not valid DDF JSON${partial ? `; ${plural(result.updated.length, "file")} updated` : ""}.`,
+            hint: "Fix the invalid files, then run bulk uuid again: files that got a UUID are skipped.",
+          });
+        }
       });
-      const newUUIDs = await client.request(uuid.generate, { count: filesToEdit.length });
-
-      await Promise.all(
-        filesToEdit.map(async ([inputFile, content], index) => {
-          const updated = setJSONUuid(content, newUUIDs.uuids[index]);
-          // Write the file back
-          await fs.writeFile(inputFile, updated);
-        }),
-      );
-
-      console.log(`${filesToEdit.length} files updated`);
-    });
+    },
+  );
+  return command;
 }

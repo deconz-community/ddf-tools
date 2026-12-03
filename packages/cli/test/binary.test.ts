@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -126,5 +126,42 @@ describe("built ddf-tools binary", { timeout: 30_000 }, () => {
     expect(JSON.parse(catalogue.stdout)).toMatchObject({ command: "ddf-tools" });
     expect(set.code).toBe(0);
     expect(await readdir(join(home, ".config", "ddf-tools"))).toEqual(["config.json"]);
+  });
+
+  it("exits 1 from validate with the result on stdout and one JSON error line on stderr", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ddf-cli-binary-validate-"));
+    await writeFile(join(directory, "broken.json"), "{ not json");
+
+    const result = await ddfTools(["validate", "-d", directory, "--json"]);
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      errors: [{ file: join(directory, "broken.json") }],
+    });
+    expect(result.stderr.trim().split("\n")).toHaveLength(1);
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      error: { kind: "validation", code: "validation_failed" },
+    });
+  });
+
+  it("exits 5 from bulk uuid when the store is unreachable, with nothing on stdout", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ddf-cli-binary-uuid-"));
+    await writeFile(join(directory, "ddf.json"), JSON.stringify({ schema: "devcap1.schema.json" }));
+
+    const result = await ddfTools([
+      "bulk",
+      "uuid",
+      directory,
+      "-s",
+      "http://127.0.0.1:9",
+      "--output",
+      "human",
+    ]);
+    const json = await ddfTools(["--json", "bulk", "uuid", directory, "-s", "http://127.0.0.1:9"]);
+
+    expect([result.code, result.stdout]).toEqual([5, ""]);
+    expect(result.stderr).toContain("Error:");
+    expect([json.code, json.stdout]).toEqual([5, ""]);
+    expect(JSON.parse(json.stderr)).toMatchObject({ error: { kind: "network" } });
   });
 });

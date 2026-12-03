@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import process from "node:process";
-import { stripVTControlCharacters } from "node:util";
-import { vi } from "vite-plus/test";
 import { createTestStore } from "../../../apps/store/test/support.js";
 import * as schema from "../../../apps/store/src/db/schema.js";
 import { createSignature, decode, encode } from "../../bundler/index.js";
@@ -137,37 +135,6 @@ export async function registerAccount(
     body: JSON.stringify(account),
   });
   if (!response.ok) throw new Error(`register failed: ${response.status} ${await response.text()}`);
-}
-
-/**
- * Records what a command prints: `console.log`/`console.error` and the spinner,
- * which writes to stderr. Colors are stripped.
- */
-export function captureOutput() {
-  const stdout: string[] = [];
-  const stderr: string[] = [];
-  const errors: unknown[] = [];
-  const text = (args: unknown[]) =>
-    stripVTControlCharacters(args.map((arg) => String(arg)).join(" "));
-  const spies = [
-    vi.spyOn(console, "log").mockImplementation((...args) => void stdout.push(text(args))),
-    vi.spyOn(console, "warn").mockImplementation((...args) => void stderr.push(text(args))),
-    vi.spyOn(console, "error").mockImplementation((...args) => {
-      errors.push(...args);
-      stderr.push(text(args));
-    }),
-    vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-      stderr.push(...stripVTControlCharacters(String(chunk)).split("\n").filter(Boolean));
-      return true;
-    }),
-  ];
-  return {
-    stdout,
-    stderr,
-    /** Values passed to `console.error`. */
-    errors,
-    restore: () => spies.forEach((spy) => spy.mockRestore()),
-  };
 }
 
 export interface CliRunOptions {
