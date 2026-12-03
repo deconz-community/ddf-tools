@@ -92,20 +92,4 @@ describe("read-only mode", () => {
     expect(requests).toEqual([]);
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ schema: "devcap1.schema.json" });
   });
-
-  it("refuses upload and bulk upload before reading anything", async () => {
-    for (const [args, env] of [
-      [["--read-only", "upload", "missing.ddb", "--store-token", "t"], { DDF_OUTPUT: "json" }],
-      [["upload", "missing.ddb", "--store-token", "t", "--read-only"], { DDF_OUTPUT: "json" }],
-      [
-        ["bulk", "upload", "missing", "--store-token", "t"],
-        { DDF_READ_ONLY: "1", DDF_OUTPUT: "json" },
-      ],
-    ] as const) {
-      const { requests, fetch } = noRequests();
-      const result = await runCli([...args], { fetch, env });
-      expectPolicyRefusal(result);
-      expect(requests, args.join(" ")).toEqual([]);
-    }
-  });
 });

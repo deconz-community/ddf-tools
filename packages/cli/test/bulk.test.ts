@@ -54,7 +54,9 @@ describe("bulk uuid", () => {
       "constants.json": { schema: "constants1.schema.json" },
     });
 
-    const result = await run(["--store-url", storeUrl, "--store-token", secret, "--json"]);
+    const result = await run(["--store-url", storeUrl, "--json"], {
+      env: { DDF_STORE_TOKEN: secret },
+    });
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toBe("");
@@ -81,7 +83,7 @@ describe("bulk uuid", () => {
       "existing.json": ddf({ uuid: EXISTING }),
     });
 
-    const result = await run(["--store-url", storeUrl, "--store-token", secret]);
+    const result = await run(["--store-url", storeUrl], { env: { DDF_STORE_TOKEN: secret } });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(`${file("first.json")}: ${(await read("first.json")).uuid}\n`);
@@ -94,7 +96,9 @@ describe("bulk uuid", () => {
       "broken.json": "{ not json",
     });
 
-    const result = await run(["--store-url", storeUrl, "--store-token", secret, "--json"]);
+    const result = await run(["--store-url", storeUrl, "--json"], {
+      env: { DDF_STORE_TOKEN: secret },
+    });
 
     expect(result.code).toBe(6);
     expect((await read("first.json")).uuid).toBeDefined();
@@ -182,7 +186,7 @@ describe("bulk uuid", () => {
     expect(authorizations).toEqual([`Bearer ${secret}`]);
   });
 
-  it("finds the token in the saved store account, and prefers --store-token", async () => {
+  it("finds the store and the token in the saved store account", async () => {
     const { secret, fetch, run, read, authorizations, requests } = await setup({
       "first.json": ddf(),
     });
@@ -190,17 +194,13 @@ describe("bulk uuid", () => {
       fetch,
       stdin: secret,
     });
-    const env = { DDF_TOOLS_CONFIG_DIR: login.configDir };
     authorizations.splice(0);
 
-    // --store-token keeps its behaviour: the saved accounts are not consulted, not even their URL.
-    const flagged = await run(["--store-token", "wrong-token"], { env });
-    expect(flagged.code).toBe(3);
-    expect(requests.at(-1)?.host).toBe("ddf.cryonet.io");
-    const saved = await run([], { env });
+    const result = await run([], { env: { DDF_TOOLS_CONFIG_DIR: login.configDir } });
 
-    expect(saved.code, saved.stderr).toBe(0);
-    expect(authorizations).toEqual(["Bearer wrong-token", `Bearer ${secret}`]);
+    expect(result.code, result.stderr).toBe(0);
+    expect(requests.at(-1)?.origin).toBe(storeUrl);
+    expect(authorizations).toEqual([`Bearer ${secret}`]);
     expect((await read("first.json")).uuid).toBeDefined();
   });
 });
