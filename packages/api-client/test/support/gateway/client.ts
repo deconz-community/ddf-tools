@@ -37,5 +37,5 @@ export function fakeGateway(options: FakeGatewayOptions = {}) {
     onResponseMismatch: (mismatch) => mismatches.push(mismatch),
     ...options.client,
   });
-  return { plugin, client, mismatches, unlock: keys.unlock };
+  return { plugin, client, mismatches, unlock: () => keys.unlock() };
 }

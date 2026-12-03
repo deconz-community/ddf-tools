@@ -84,14 +84,9 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     transform: (data, context) => interpretBody(data, context),
   });
 
-  const gateway: GatewayClient = {
-    request: client.request as GatewayRequest,
-    url: client.url,
-    setOptions: client.setOptions,
-    get options() {
-      return client.options;
-    },
-    events: (eventOptions) => openEvents(gateway, eventOptions),
-  };
+  // The core client, with the gateway's `request` overloads and `events()`.
+  const gateway = Object.assign(client, {
+    events: (eventOptions?: EventsOptions) => openEvents(gateway, eventOptions),
+  }) as unknown as GatewayClient;
   return gateway;
 }
