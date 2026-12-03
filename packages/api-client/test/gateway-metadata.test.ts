@@ -7,6 +7,9 @@ const modules = {
   light: gateway.light,
   sensor: gateway.sensor,
   group: gateway.group,
+  rule: gateway.rule,
+  schedule: gateway.schedule,
+  resourcelink: gateway.resourcelink,
 } as Record<string, Record<string, EndpointDefinition>>;
 
 const endpoints = Object.entries(modules).flatMap(([module, members]) =>
@@ -44,6 +47,9 @@ describe("gateway endpoint metadata", () => {
       "light.delete",
       "sensor.delete",
       "group.delete",
+      "rule.delete",
+      "schedule.delete",
+      "resourcelink.delete",
       "sensor.deleteSchedule",
       "config.deleteApiKey",
       "config.reset",

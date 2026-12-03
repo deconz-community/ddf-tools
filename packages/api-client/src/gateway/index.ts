@@ -37,6 +37,9 @@ export * as config from "./endpoints/config.js";
 export * as light from "./endpoints/light.js";
 export * as sensor from "./endpoints/sensor.js";
 export * as group from "./endpoints/group.js";
+export * as rule from "./endpoints/rule.js";
+export * as schedule from "./endpoints/schedule.js";
+export * as resourcelink from "./endpoints/resourcelink.js";
 export {
   gatewayEventSchema,
   groupEventSchema,
@@ -58,5 +61,12 @@ export {
   configSchema,
   groupSchema,
   lightSchema,
+  resourcelinkSchema,
+  ruleActionSchema,
+  ruleConditionSchema,
+  ruleSchema,
+  scheduleCommandSchema,
+  scheduleSchema,
+  scheduleTimeSchema,
   sensorSchema,
 } from "./schemas.js";
