@@ -70,7 +70,7 @@ export interface RouteContext {
   request: Request;
   /** Values of the `:name` segments of the route path. */
   params: Record<string, string>;
-  /** The path after `/api/<key>`, without query string. */
+  /** The path after `/api/<key>` (the whole path for a public route), without query string. */
   path: string;
   version: ApiVersion;
   plugin: FakePlugin;
@@ -92,6 +92,11 @@ export interface FakePluginOptions {
   apiKeys?: string[];
   mode?: ApiMode;
   routes?: FakeRoute[];
+  /**
+   * Routes matched on the whole decoded path (`/api`, `/api/challenge`) before
+   * any API key check, for the requests the plugin serves without a key.
+   */
+  publicRoutes?: FakeRoute[];
 }
 
 export interface FakePlugin {
@@ -113,6 +118,10 @@ export interface FakePlugin {
   closeSockets(code?: number, reason?: string): void;
   /** A JSON response, as the plugin sends it. */
   json(body: unknown, status?: number): Response;
+  /** Accepts another API key (a key a route just created). */
+  addApiKey(key: string): void;
+  /** Stops accepting an API key (a key a route just revoked). */
+  removeApiKey(key: string): void;
 }
 
 // Fields `rest_configuration.cpp · configToMap` only adds from `ApiVersion_1_DDEL`.
@@ -240,6 +249,7 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
   const resources = fixture.resources;
   const sockets: FakeWebSocket[] = [];
   const routes = options.routes ?? [];
+  const publicRoutes = options.publicRoutes ?? [];
   let mode: ApiMode = options.mode ?? "normal";
 
   const whitelist = (resources["/config"] as { whitelist?: unknown } | undefined)?.whitelist;
@@ -426,6 +436,16 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
       return serve(request, "/api/config", fixture.basicConfig, true, url.pathname);
     }
 
+    const fullPath = `/${segments.join("/")}`;
+    for (const route of publicRoutes) {
+      if (route.method !== request.method) continue;
+      const params = matchRoute(route.path, fullPath);
+      if (!params) continue;
+      const version = acceptVersion(request.headers.get("Accept"));
+      const response = await route.handle({ request, params, path: fullPath, version, plugin });
+      if (response) return response;
+    }
+
     const key = segments[0] === "api" ? segments[1] : undefined;
     const path = segments.length > 2 ? `/${segments.slice(2).join("/")}` : "";
     if (key === undefined || !apiKeys.has(key)) {
@@ -480,6 +500,8 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
       for (const socket of sockets) socket.drop(code, reason);
     },
     json: (body, status) => json(body, status),
+    addApiKey: (key) => void apiKeys.add(key),
+    removeApiKey: (key) => void apiKeys.delete(key),
   };
   return plugin;
 }

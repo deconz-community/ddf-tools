@@ -2,6 +2,33 @@
 
 Typed clients for the DDF store and deCONZ gateway APIs.
 
+## Gateway
+
+`@deconz-community/api-client/gateway` runs on Node.js 22 and later and in browsers (`fetch`, `WebSocket`, `crypto.subtle`). `@deconz-community/api-client/gateway/node` adds SSDP discovery, which needs Node.
+
+```ts
+import { createApiKey, createGatewayClient, light } from "@deconz-community/api-client/gateway";
+
+const gw = createGatewayClient({ baseUrl: "http://192.168.1.10:80" });
+gw.setOptions({ apiKey: await createApiKey(gw, { devicetype: "my-app#host" }) });
+
+await gw.request(light.setState, { id: "2", on: true }); // { on: true }
+for await (const message of gw.events()) if (message.valid) console.log(message.event);
+```
+
+- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
+- Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
+- Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
+- A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
+- `findGateway({ uris, apiKey, bridgeId })` diagnoses a gateway without throwing: `ok`, `invalid_api_key`, `bridge_id_mismatch` or `unreachable`.
+- `discoverPhoscon()` asks the Phoscon service which gateways run behind your public address; `discoverSsdp()` (from `/gateway/node`) searches the LAN.
+- `gw.events()` connects to `websocketUrl` when given, otherwise to `wss://` and `websocketport_wss` for an `https` base URL, `ws://` and `websocketport` otherwise. It does not reconnect: the iteration ends when the connection closes.
+
+## Gateway tests
+
+- `test/gateway-conformance.test.ts` parses the dispatch conditions of the `lib/deconz-rest-plugin` submodule and fails when an endpoint has no matching route, or when a route is neither covered nor listed in `test/support/gateway/route-lists.ts` (documented exclusions, and the temporary list of routes later tickets cover).
+- `test/gateway-smoke.test.ts` reads a real gateway when `DDF_TEST_GATEWAY_URL` and `DDF_TEST_GATEWAY_API_KEY` are set, and checks every body against the endpoint schemas. It only sends `GET` requests and is skipped otherwise.
+
 ## Recording gateway fixtures
 
 The gateway tests run against a fake `deconz-rest-plugin` (`test/support/gateway/`, never published), whose initial state is a fixture recorded on a real gateway. `record-fixtures` records it. It is a maintainer tool, not run in CI.

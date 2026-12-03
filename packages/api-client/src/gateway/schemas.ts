@@ -1,0 +1,172 @@
+/**
+ * Response schemas of the gateway endpoints, checked against
+ * `deconz-rest-plugin` at `c12ae71`.
+ *
+ * Responses are checked permissively: a mismatch is reported through
+ * `onResponseMismatch` and the data is returned anyway. The top level of each
+ * resource is strict, so a field the plugin added since is reported too; the
+ * values inside `state` and `config` depend on the device and stay open.
+ */
+import { z } from "zod";
+
+const values = z.record(z.string(), z.unknown());
+const id = z.string();
+
+/** `rest_configuration.cpp · basicConfigToMap`: `GET /api/config`, without an API key. */
+export const basicConfigSchema = z.strictObject({
+  name: z.string(),
+  datastoreversion: z.string(),
+  swversion: z.string(),
+  apiversion: z.string(),
+  mac: z.string(),
+  bridgeid: z.string(),
+  factorynew: z.boolean(),
+  replacesbridgeid: z.string().nullable(),
+  modelid: z.string(),
+  starterkitid: z.string(),
+  devicename: z.string().optional(),
+});
+
+export const whitelistEntrySchema = z.object({
+  "create date": z.string(),
+  "last use date": z.string(),
+  name: z.string(),
+});
+
+/** `rest_configuration.cpp · configToMap`: the gateway's configuration. */
+export const configSchema = z.strictObject({
+  ...basicConfigSchema.partial().shape,
+  UTC: z.string().optional(),
+  announceinterval: z.number().optional(),
+  announceurl: z.string().optional(),
+  backup: values.optional(),
+  bridgeid: z.string(),
+  devicename: z.string().optional(),
+  dhcp: z.boolean().optional(),
+  disablePermitJoinAutoOff: z.boolean().optional(),
+  discovery: z.boolean().optional(),
+  fwneedupdate: z.boolean().optional(),
+  fwupdatestate: z.string().optional(),
+  fwversion: z.string().optional(),
+  fwversionupdate: z.string().optional(),
+  gateway: z.string().optional(),
+  groupdelay: z.number().optional(),
+  homebridge: z.string().optional(),
+  homebridgepin: z.string().nullable().optional(),
+  homebridgeupdate: z.boolean().nullable().optional(),
+  homebridgeupdateversion: z.string().nullable().optional(),
+  homebridgeversion: z.string().nullable().optional(),
+  internetservices: values.optional(),
+  ipaddress: z.string().optional(),
+  lightlastseeninterval: z.number().optional(),
+  linkbutton: z.boolean().optional(),
+  localtime: z.string().optional(),
+  netmask: z.string().optional(),
+  networkopenduration: z.number().optional(),
+  ntp: z.string().optional(),
+  otauactive: z.boolean().optional(),
+  otaustate: z.string().optional(),
+  panid: z.number().optional(),
+  permitjoin: z.number().optional(),
+  permitjoinfull: z.number().optional(),
+  port: z.number().optional(),
+  portalconnection: z.string().optional(),
+  portalservices: z.boolean().optional(),
+  portalstate: values.optional(),
+  proxyaddress: z.string().optional(),
+  proxyport: z.number().optional(),
+  rfconnected: z.boolean().optional(),
+  rgbwdisplay: z.string().optional(),
+  runmode: z.string().optional(),
+  swcommit: z.string().optional(),
+  swupdate: values.optional(),
+  swupdate2: values.optional(),
+  system: z.string().optional(),
+  timeformat: z.string().optional(),
+  timezone: z.string().nullable().optional(),
+  updatechannel: z.string().optional(),
+  uuid: z.string().optional(),
+  websocketnotifyall: z.boolean().optional(),
+  websocketport: z.number().optional(),
+  websocketport_wss: z.number().optional(),
+  whitelist: z.record(z.string(), whitelistEntrySchema).optional(),
+  wifi: z.string().optional(),
+  wifiappw: z.string().optional(),
+  wifiavailable: z.array(z.unknown()).optional(),
+  wifichannel: z.union([z.string(), z.number()]).optional(),
+  wificlientname: z.string().nullable().optional(),
+  wificlientpw: z.string().optional(),
+  wifiip: z.string().optional(),
+  wifimgmt: z.number().optional(),
+  wifiname: z.string().nullable().optional(),
+  wifitype: z.string().optional(),
+  zigbeechannel: z.number().optional(),
+});
+
+// The `attr/*` items of `resource.cpp`, shared by lights and sensors.
+const deviceAttributes = {
+  name: z.string(),
+  type: z.string(),
+  modelid: z.string().optional(),
+  manufacturername: z.string().optional(),
+  uniqueid: z.string().optional(),
+  swversion: z.string().nullable().optional(),
+  swconfigid: z.string().optional(),
+  productid: z.string().optional(),
+  productname: z.string().optional(),
+  lastannounced: z.string().nullable().optional(),
+  lastseen: z.string().nullable().optional(),
+  etag: z.string().optional(),
+  capabilities: values.optional(),
+  config: values.optional(),
+  state: values.optional(),
+  _links: values.optional(),
+};
+
+/** `rest_lights.cpp · lightToMap`. */
+export const lightSchema = z.strictObject({
+  ...deviceAttributes,
+  hascolor: z.boolean().optional(),
+  ctmax: z.number().optional(),
+  ctmin: z.number().optional(),
+  colorcapabilities: z.union([z.number(), z.array(z.string())]).optional(),
+  powerup: z.number().optional(),
+  poweronbri: z.number().optional(),
+  poweronct: z.number().optional(),
+  levelmin: z.number().optional(),
+});
+
+/** `rest_sensors.cpp · sensorToMap`. */
+export const sensorSchema = z.strictObject({
+  ...deviceAttributes,
+  ep: z.number().optional(),
+  mode: z.number().optional(),
+  recycle: z.boolean().optional(),
+});
+
+/** `rest_groups.cpp · groupToMap`. */
+export const groupSchema = z.strictObject({
+  id: z.string().optional(),
+  name: z.string(),
+  type: z.string(),
+  class: z.string().optional(),
+  uniqueid: z.string().optional(),
+  etag: z.string().optional(),
+  action: values.optional(),
+  state: values.optional(),
+  lights: z.array(id),
+  scenes: z.array(z.looseObject({ id, name: z.string() })).optional(),
+  devicemembership: z.array(id).optional(),
+  hidden: z.boolean().optional(),
+  multideviceids: z.array(id).optional(),
+  lightsequence: z.array(id).optional(),
+});
+
+/** A collection keyed by resource id: `{ "1": {…}, "2": {…} }`. */
+export const collectionOf = <T extends z.ZodType>(item: T) => z.record(id, item);
+
+/** `getLightData`, `getSensorData`: the history of a state item, oldest first. */
+export const historySchema = z.array(values);
+
+/** Hue-style results after normalization: the changed values, keyed by name. */
+export const changesSchema = values;

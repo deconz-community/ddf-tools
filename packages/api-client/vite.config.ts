@@ -2,7 +2,11 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: { store: "src/store/index.ts" },
+    entry: {
+      store: "src/store/index.ts",
+      gateway: "src/gateway/index.ts",
+      "gateway/node": "src/gateway/node/index.ts",
+    },
     tsconfig: "tsconfig.pack.json",
     format: "esm",
     platform: "neutral",

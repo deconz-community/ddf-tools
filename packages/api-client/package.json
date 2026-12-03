@@ -46,6 +46,14 @@
       "types": "./dist/store.d.ts",
       "import": "./dist/store.js"
     },
+    "./gateway": {
+      "types": "./dist/gateway.d.ts",
+      "import": "./dist/gateway.js"
+    },
+    "./gateway/node": {
+      "types": "./dist/gateway/node.d.ts",
+      "import": "./dist/gateway/node.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
