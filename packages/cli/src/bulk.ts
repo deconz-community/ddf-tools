@@ -14,6 +14,12 @@ import {
 } from "./core/context";
 import { CliError, ExitCode, rethrowWithHints, usageError } from "./core/errors";
 import { plural, writeNotice, writeResult } from "./core/output";
+import {
+  addRemovedOption,
+  removedCommand,
+  STORE_TOKEN_REMOVED,
+  UPLOAD_REMOVED,
+} from "./core/removed";
 import { readStoreAccounts } from "./store/accounts";
 import { STORE_HINTS } from "./store/group";
 import { resolveStoreTarget } from "./store/target";
@@ -55,6 +61,7 @@ export function bulkCommand(context: CliContext): Command {
   const bulk = new Command("bulk").description("Bulk operations on DDF files.");
   addOutputOptions(bulk);
   bulk.addCommand(bulkUuidCommand(context));
+  bulk.addCommand(removedCommand("upload", UPLOAD_REMOVED("bulk upload")), { hidden: true });
   return bulk;
 }
 
@@ -65,11 +72,8 @@ export function bulkUuidCommand(context: CliContext): Command {
     .option(
       "-s, --store-url <url>",
       `The store that generates the UUIDs (default: DDF_STORE_URL, then the default store account, then ${DEFAULT_STORE_URL})`,
-    )
-    .option(
-      "--store-token <token>",
-      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
     );
+  addRemovedOption(command, "--store-token <token>", STORE_TOKEN_REMOVED);
   addReadOnlyOption(command);
   addOutputOptions(command);
   command.addHelpText(
@@ -85,95 +89,91 @@ export function bulkUuidCommand(context: CliContext): Command {
     ].join("\n"),
   );
 
-  command.action(
-    async (input: string, options: { storeUrl?: string; storeToken?: string }, self: Command) => {
-      await rethrowWithHints(STORE_HINTS, async () => {
-        const { runtime } = context;
-        const format = await resolveOutputFormat(context, self);
-        // UUIDs are reserved on the store, which is a remote write.
-        assertWritable(self, runtime.env, "reserve DDF UUIDs on the store");
+  command.action(async (input: string, options: { storeUrl?: string }, self: Command) => {
+    await rethrowWithHints(STORE_HINTS, async () => {
+      const { runtime } = context;
+      const format = await resolveOutputFormat(context, self);
+      // UUIDs are reserved on the store, which is a remote write.
+      assertWritable(self, runtime.env, "reserve DDF UUIDs on the store");
 
-        const result: BulkUuidResult = { updated: [], skipped: [], invalid: [] };
-        const toEdit: Array<{ file: string; content: string }> = [];
-        for (const file of await findInputFiles(input, runtime.cwd)) {
-          let content: string;
-          let data: z.infer<typeof minimumSchema>;
+      const result: BulkUuidResult = { updated: [], skipped: [], invalid: [] };
+      const toEdit: Array<{ file: string; content: string }> = [];
+      for (const file of await findInputFiles(input, runtime.cwd)) {
+        let content: string;
+        let data: z.infer<typeof minimumSchema>;
+        try {
+          content = await fs.readFile(path.resolve(runtime.cwd, file), "utf8");
+          data = minimumSchema.parse(JSON.parse(content));
+        } catch (error) {
+          const message = error instanceof z.ZodError ? "No schema field." : String(error);
+          result.invalid.push({ file, message: `Not a valid DDF file: ${message}` });
+          continue;
+        }
+        if (data.schema !== "devcap1.schema.json")
+          result.skipped.push({ file, reason: "not_a_ddf" });
+        else if (data.uuid) result.skipped.push({ file, reason: "has_uuid" });
+        else toEdit.push({ file, content });
+      }
+
+      if (toEdit.length > MAX_FILES) {
+        throw usageError(
+          `${toEdit.length} files to edit, more than the ${MAX_FILES} the store reserves at once.`,
+          "Run it on smaller directories.",
+          "too_many_files",
+        );
+      }
+
+      if (toEdit.length > 0) {
+        const target = resolveStoreTarget({
+          url: options.storeUrl,
+          env: runtime.env,
+          accounts: await readStoreAccounts(context.config),
+        });
+        const client = createStoreClient({
+          baseUrl: target.url,
+          token: target.token,
+          fetch: runtime.fetch,
+        });
+        const { uuids } = await client.request(uuid.generate, { count: toEdit.length });
+        for (const [index, { file, content }] of toEdit.entries()) {
+          const value = uuids[index]!;
           try {
-            content = await fs.readFile(path.resolve(runtime.cwd, file), "utf8");
-            data = minimumSchema.parse(JSON.parse(content));
+            await fs.writeFile(path.resolve(runtime.cwd, file), setJSONUuid(content, value));
           } catch (error) {
-            const message = error instanceof z.ZodError ? "No schema field." : String(error);
-            result.invalid.push({ file, message: `Not a valid DDF file: ${message}` });
-            continue;
+            throw new CliError({
+              exitCode: ExitCode.failure,
+              kind: "filesystem",
+              code: "write_failed",
+              message: `Cannot write ${file}: ${error instanceof Error ? error.message : String(error)}`,
+              hint: "Check the file's permissions, then run bulk uuid again.",
+            });
           }
-          if (data.schema !== "devcap1.schema.json")
-            result.skipped.push({ file, reason: "not_a_ddf" });
-          else if (data.uuid) result.skipped.push({ file, reason: "has_uuid" });
-          else toEdit.push({ file, content });
+          result.updated.push({ file, uuid: value });
         }
+      }
 
-        if (toEdit.length > MAX_FILES) {
-          throw usageError(
-            `${toEdit.length} files to edit, more than the ${MAX_FILES} the store reserves at once.`,
-            "Run it on smaller directories.",
-            "too_many_files",
-          );
-        }
+      if (format === "json") writeResult(runtime, "json", result);
+      else {
+        for (const { file, reason } of result.skipped)
+          writeNotice(runtime, `Skipped ${file}: ${SKIP_REASONS[reason]}`);
+        for (const { file, message } of result.invalid) writeNotice(runtime, `${file}: ${message}`);
+        for (const { file, uuid: value } of result.updated)
+          runtime.stdout.write(`${file}: ${value}\n`);
+        if (toEdit.length === 0 && result.invalid.length === 0)
+          writeNotice(runtime, "No files to edit.");
+      }
 
-        if (toEdit.length > 0) {
-          const target = resolveStoreTarget({
-            url: options.storeUrl,
-            token: options.storeToken,
-            env: runtime.env,
-            accounts: await readStoreAccounts(context.config),
-          });
-          const client = createStoreClient({
-            baseUrl: target.url,
-            token: target.token,
-            fetch: runtime.fetch,
-          });
-          const { uuids } = await client.request(uuid.generate, { count: toEdit.length });
-          for (const [index, { file, content }] of toEdit.entries()) {
-            const value = uuids[index]!;
-            try {
-              await fs.writeFile(path.resolve(runtime.cwd, file), setJSONUuid(content, value));
-            } catch (error) {
-              throw new CliError({
-                exitCode: ExitCode.failure,
-                kind: "filesystem",
-                code: "write_failed",
-                message: `Cannot write ${file}: ${error instanceof Error ? error.message : String(error)}`,
-                hint: "Check the file's permissions, then run bulk uuid again.",
-              });
-            }
-            result.updated.push({ file, uuid: value });
-          }
-        }
-
-        if (format === "json") writeResult(runtime, "json", result);
-        else {
-          for (const { file, reason } of result.skipped)
-            writeNotice(runtime, `Skipped ${file}: ${SKIP_REASONS[reason]}`);
-          for (const { file, message } of result.invalid)
-            writeNotice(runtime, `${file}: ${message}`);
-          for (const { file, uuid: value } of result.updated)
-            runtime.stdout.write(`${file}: ${value}\n`);
-          if (toEdit.length === 0 && result.invalid.length === 0)
-            writeNotice(runtime, "No files to edit.");
-        }
-
-        if (result.invalid.length > 0) {
-          const partial = result.updated.length > 0;
-          throw new CliError({
-            exitCode: partial ? ExitCode.partial : ExitCode.failure,
-            kind: "validation",
-            code: partial ? "uuid_partial" : "invalid_files",
-            message: `${plural(result.invalid.length, "file")} not valid DDF JSON${partial ? `; ${plural(result.updated.length, "file")} updated` : ""}.`,
-            hint: "Fix the invalid files, then run bulk uuid again: files that got a UUID are skipped.",
-          });
-        }
-      });
-    },
-  );
+      if (result.invalid.length > 0) {
+        const partial = result.updated.length > 0;
+        throw new CliError({
+          exitCode: partial ? ExitCode.partial : ExitCode.failure,
+          kind: "validation",
+          code: partial ? "uuid_partial" : "invalid_files",
+          message: `${plural(result.invalid.length, "file")} not valid DDF JSON${partial ? `; ${plural(result.updated.length, "file")} updated` : ""}.`,
+          hint: "Fix the invalid files, then run bulk uuid again: files that got a UUID are skipped.",
+        });
+      }
+    });
+  });
   return command;
 }

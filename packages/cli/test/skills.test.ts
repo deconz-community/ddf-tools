@@ -11,11 +11,7 @@ import { runCli } from "./support.js";
 const skillsDirectory = resolve(import.meta.dirname, "../../../skills");
 
 /** Flags the skills already use, added by a slice that is not merged yet. */
-const planned: Array<{ command: string; flag: string; slice: string }> = [
-  { command: "ddf-tools validate", flag: "--json", slice: "#176" },
-  { command: "ddf-tools bundle", flag: "--json", slice: "#176" },
-  { command: "ddf-tools bulk uuid", flag: "--json", slice: "#176" },
-];
+const planned: Array<{ command: string; flag: string; slice: string }> = [];
 
 /** Flags every command understands. */
 const universal = new Set(["--help", "-h"]);

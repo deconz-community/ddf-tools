@@ -25,7 +25,7 @@ function urlOption() {
 /** A store token known to the CLI: from `DDF_STORE_TOKEN`, or saved by `login`. */
 interface StoreCredential {
   url: string;
-  source: Exclude<StoreTokenSource, "flag">;
+  source: StoreTokenSource;
   /** The credential store commands use without flags. */
   default: boolean;
   username: string | null;
