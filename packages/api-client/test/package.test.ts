@@ -6,11 +6,24 @@ import config from "../vite.config.ts";
 const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"));
 
 describe("package manifest", () => {
-  it("publishes only the store entry, as side-effect-free ESM, for Node 22 and later", () => {
-    expect(Object.keys(manifest.exports)).toEqual(["./store", "./package.json"]);
+  it("publishes the store and gateway entries, as side-effect-free ESM, for Node 22 and later", () => {
+    expect(Object.keys(manifest.exports)).toEqual([
+      "./store",
+      "./gateway",
+      "./gateway/node",
+      "./package.json",
+    ]);
     expect(manifest.exports["./store"]).toEqual({
       types: "./dist/store.d.ts",
       import: "./dist/store.js",
+    });
+    expect(manifest.exports["./gateway"]).toEqual({
+      types: "./dist/gateway.d.ts",
+      import: "./dist/gateway.js",
+    });
+    expect(manifest.exports["./gateway/node"]).toEqual({
+      types: "./dist/gateway/node.d.ts",
+      import: "./dist/gateway/node.js",
     });
     expect(manifest).toMatchObject({
       type: "module",

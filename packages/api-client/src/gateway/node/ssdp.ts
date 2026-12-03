@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { createSocket } from "node:dgram";
 import { ApiError } from "../../core/error.js";
 
@@ -71,9 +72,9 @@ function gatewayOf(text: string): SsdpGateway | undefined {
  */
 export function discoverSsdp(options: DiscoverSsdpOptions = {}): Promise<SsdpGateway[]> {
   const duration = options.duration ?? 3000;
-  const socket = (
-    options.createSocket ?? (() => createSocket({ type: "udp4", reuseAddr: true }))
-  )();
+  const socket: SsdpSocket = options.createSocket
+    ? options.createSocket()
+    : (createSocket({ type: "udp4", reuseAddr: true }) as unknown as SsdpSocket);
   const found = new Map<string, SsdpGateway>();
   const search = [
     "M-SEARCH * HTTP/1.1",
