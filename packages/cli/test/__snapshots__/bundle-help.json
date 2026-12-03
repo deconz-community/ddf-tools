@@ -1,0 +1,99 @@
+{
+  "name": "bundle",
+  "command": "ddf-tools bundle",
+  "description": "Create a bundle from a file",
+  "destructive": false,
+  "arguments": [
+    {
+      "name": "path",
+      "description": "Source DDF file / directory",
+      "required": true
+    }
+  ],
+  "options": [
+    {
+      "flags": "-g, --generic <path>",
+      "name": "--generic",
+      "short": "-g",
+      "description": "Generic directory path, by default it will search for a generic directory in the source directory",
+      "type": "string"
+    },
+    {
+      "flags": "-o, --out-dir <path>",
+      "name": "--out-dir",
+      "short": "-o",
+      "description": "Output directory path",
+      "type": "string"
+    },
+    {
+      "flags": "--no-validate",
+      "name": "--no-validate",
+      "description": "Disable validation of the DDF file",
+      "type": "boolean"
+    },
+    {
+      "flags": "--private-key <privateKey>",
+      "name": "--private-key",
+      "description": "Comma seperated list of private key to sign the bundle with",
+      "type": "string"
+    },
+    {
+      "flags": "--upload",
+      "name": "--upload",
+      "description": "Upload the bundle to the store after creating it",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "flags": "-s, --store-url <url>",
+      "name": "--store-url",
+      "short": "-s",
+      "description": "The store to upload to (default: DDF_STORE_URL, then the default store account, then https://ddf.cryonet.io)",
+      "type": "string"
+    },
+    {
+      "flags": "--state <state>",
+      "name": "--state",
+      "description": "The state to upload the bundles at (alpha, beta, stable)",
+      "type": "string",
+      "default": "alpha"
+    },
+    {
+      "flags": "--read-only",
+      "name": "--read-only",
+      "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
+      "type": "boolean"
+    },
+    {
+      "flags": "--file-modified-method <method>",
+      "name": "--file-modified-method",
+      "description": "Method to use to get the last modified date of the files (gitlog, mtime, ctime)",
+      "type": "string",
+      "default": "gitlog"
+    },
+    {
+      "flags": "--debug",
+      "name": "--debug",
+      "description": "Enable debug log",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "flags": "--output <format>",
+      "name": "--output",
+      "description": "Output format (default: DDF_OUTPUT, then settings, then human)",
+      "type": "string",
+      "choices": [
+        "human",
+        "json"
+      ]
+    },
+    {
+      "flags": "--json",
+      "name": "--json",
+      "description": "Shortcut for --output json",
+      "type": "boolean"
+    }
+  ],
+  "body": null
+}

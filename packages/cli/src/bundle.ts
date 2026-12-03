@@ -17,7 +17,7 @@ import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { createDateReader, FILE_MODIFIED_METHODS, type FileModifiedMethod } from "./bundle-dates";
 import {
-  addJsonOption,
+  addOutputOptions,
   addReadOnlyOption,
   assertWritable,
   resolveOutputFormat,
@@ -26,6 +26,7 @@ import {
 import { CliError, ExitCode, rethrowWithHints, usageError } from "./core/errors";
 import { plural, writeNotice, writeResult } from "./core/output";
 import { createProgress } from "./core/progress";
+import { addRemovedOption, STORE_TOKEN_REMOVED } from "./core/removed";
 import { readStoreAccounts } from "./store/accounts";
 import { openStoreClient, STORE_HINTS } from "./store/group";
 import { publishBundles, publishFailure, type PublishResult } from "./store/publish";
@@ -40,13 +41,12 @@ const UPLOAD_BATCH_SIZE = 10;
 
 interface BundleOptions {
   generic?: string;
-  output?: string;
+  outDir?: string;
   validate: boolean;
   privateKey?: string;
   upload: boolean;
   storeUrl?: string;
-  storeToken?: string;
-  storeBundleStatus: string;
+  state: string;
   fileModifiedMethod: string;
   debug: boolean;
 }
@@ -59,7 +59,7 @@ export interface BuiltBundle {
   hash: string;
   /** The validation embedded in the bundle: `skipped` with `--no-validate`. */
   validation: "success" | "error" | "skipped";
-  /** Where the bundle was written, with `-o`. */
+  /** Where the bundle was written, with `-o, --out-dir`. */
   path?: string;
 }
 
@@ -73,13 +73,13 @@ const HELP = `
 Exit codes:
   0  every bundle is built (and written or uploaded)
   1  a DDF cannot be bundled or written, or the store refuses every bundle
-  2  usage: neither --upload nor -o, a missing path, an unknown status or method,
+  2  usage: neither --upload nor -o, a missing path, an unknown state or method,
      no generic directory, or --read-only with --upload
   3  the store refuses the token; 4 not found; 5 the store cannot be reached
   6  the store takes only some of the bundles
 
 Validation errors do not fail the command: they are embedded in the bundle.
---json (not --output, which is the directory here) prints
+--json (or --output json) prints
 { bundles: [{ source, name, hash, validation, path? }], results?: [...] }, where
 results is the per-file upload result of store bundle upload.`;
 
@@ -192,7 +192,7 @@ export function bundleCommand(context: CliContext): Command {
       "-g, --generic <path>",
       "Generic directory path, by default it will search for a generic directory in the source directory",
     )
-    .option("-o, --output <path>", "Output directory path")
+    .option("-o, --out-dir <path>", "Output directory path")
     .option("--no-validate", "Disable validation of the DDF file")
     .option(
       "--private-key <privateKey>",
@@ -204,19 +204,24 @@ export function bundleCommand(context: CliContext): Command {
       `The store to upload to (default: DDF_STORE_URL, then the default store account, then ${DEFAULT_STORE_URL})`,
     )
     .option(
-      "--store-token <token>",
-      "Store token (default: DDF_STORE_TOKEN, then the saved store account)",
+      "--state <state>",
+      `The state to upload the bundles at (${STATES.join(", ")})`,
+      "alpha",
     );
+  addRemovedOption(command, "--store-token <token>", STORE_TOKEN_REMOVED);
+  addRemovedOption(command, "--store-bundle-status <status>", {
+    message: "--store-bundle-status was renamed --state in 2.0.0.",
+    hint: `Use --state <${STATES.join("|")}>.`,
+  });
   addReadOnlyOption(command);
   command
-    .option("--store-bundle-status <status>", "Status of the bundle (alpha, beta, stable)", "alpha")
     .option(
       "--file-modified-method <method>",
       "Method to use to get the last modified date of the files (gitlog, mtime, ctime)",
       "gitlog",
     )
     .option("--debug", "Enable debug log", false);
-  addJsonOption(command, "Print the result as JSON (here, --output is the output directory)");
+  addOutputOptions(command);
   command.addHelpText("after", HELP);
 
   command.action(async (input: string, options: BundleOptions, self: Command) => {
@@ -227,16 +232,16 @@ export function bundleCommand(context: CliContext): Command {
       const resolve = (given: string) => path.resolve(runtime.cwd, given);
 
       // #region Validate options
-      if (!options.upload && !options.output) {
+      if (!options.upload && !options.outDir) {
         throw usageError(
           "Nothing to do with the bundles.",
-          "Give -o, --output <directory> to write them, --upload to publish them, or both.",
+          "Give -o, --out-dir <directory> to write them, --upload to publish them, or both.",
           "missing_target",
         );
       }
-      if (!(STATES as readonly string[]).includes(options.storeBundleStatus)) {
+      if (!(STATES as readonly string[]).includes(options.state)) {
         throw usageError(
-          `Unknown bundle status "${options.storeBundleStatus}".`,
+          `Unknown state "${options.state}".`,
           `Use one of: ${STATES.join(", ")}.`,
           "invalid_state",
         );
@@ -248,8 +253,8 @@ export function bundleCommand(context: CliContext): Command {
           "invalid_method",
         );
       }
-      if (options.output)
-        await assertDirectory(options.output, resolve(options.output), "output directory");
+      if (options.outDir)
+        await assertDirectory(options.outDir, resolve(options.outDir), "output directory");
       if (options.generic)
         await assertDirectory(options.generic, resolve(options.generic), "generic directory");
       const sources = await findSources(input, runtime.cwd);
@@ -360,8 +365,8 @@ export function bundleCommand(context: CliContext): Command {
           encoded,
         };
 
-        if (options.output) {
-          entry.path = path.join(options.output, `${bundle.data.name}-${hash.substring(0, 8)}.ddb`);
+        if (options.outDir) {
+          entry.path = path.join(options.outDir, `${bundle.data.name}-${hash.substring(0, 8)}.ddb`);
           try {
             await fs.writeFile(resolve(entry.path), encoded.stream());
           } catch (error) {
@@ -388,10 +393,9 @@ export function bundleCommand(context: CliContext): Command {
 
       let results: PublishResult[] | undefined;
       if (options.upload) {
-        const state = options.storeBundleStatus as StoreUploadState;
+        const state = options.state as StoreUploadState;
         const target = resolveStoreTarget({
           url: options.storeUrl,
-          token: options.storeToken,
           env: runtime.env,
           accounts: await readStoreAccounts(context.config),
         });
@@ -437,9 +441,7 @@ export function bundleCommand(context: CliContext): Command {
           if (written) runtime.stdout.write(`${source} written to ${written}\n`);
         for (const result of results ?? []) {
           if (result.success)
-            runtime.stdout.write(
-              `${result.file} uploaded (${options.storeBundleStatus}): ${result.url}\n`,
-            );
+            runtime.stdout.write(`${result.file} uploaded (${options.state}): ${result.url}\n`);
           else
             writeNotice(
               runtime,

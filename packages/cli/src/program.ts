@@ -15,11 +15,11 @@ import {
 } from "./core/context";
 import { ExitCode, toFailure } from "./core/errors";
 import { writeFailure } from "./core/output";
+import { removedCommand, UPLOAD_REMOVED } from "./core/removed";
 import { processRuntime, type CliRuntime } from "./core/runtime";
 import { createGroupCommand } from "./generator/group";
 import { settingsCommand } from "./settings";
 import { storeGroup } from "./store/group";
-import { registerUploadCommands } from "./upload";
 import { validateCommand } from "./validate";
 
 const packageDefinition = createRequire(import.meta.url)("../package.json") as { version: string };
@@ -31,27 +31,20 @@ function walk(command: Command, visit: (command: Command) => void) {
 
 /** The whole `ddf-tools` command tree for one run. */
 export function createProgram(context: CliContext): Command {
-  const { runtime } = context;
   const program = new TypedCommand()
     .name("ddf-tools")
     .version(packageDefinition.version, "--version")
     .description("A command line tool for working with DDFs.")
-    // Each level parses only its own options, so `--output <human|json>` here
-    // does not take `bundle -o, --output <path>`.
+    // Each level parses only its own options: the closest `--output` wins.
     .enablePositionalOptions();
   addOutputOptions(program as unknown as Command);
   addReadOnlyOption(program as unknown as Command);
 
-  const dependencies = { fetch: runtime.fetch, env: runtime.env, config: context.config };
   const root = program as unknown as Command;
   root.addCommand(validateCommand(context));
   root.addCommand(bundleCommand(context));
   root.addCommand(bulkCommand(context));
-  registerUploadCommands(program, {
-    ...dependencies,
-    out: (message) => void runtime.stdout.write(`${message}\n`),
-    error: (message) => void runtime.stderr.write(`${message}\n`),
-  });
+  root.addCommand(removedCommand("upload", UPLOAD_REMOVED("upload")), { hidden: true });
   root.addCommand(authCommand(context, [storeAuthTarget]));
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));

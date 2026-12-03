@@ -25,9 +25,6 @@ export function createContext(runtime: CliRuntime): CliContext {
   };
 }
 
-/** The `--output <format>` and `--json` options, as opposed to `bundle --output <path>`. */
-const formatOptions = new WeakSet<Option>();
-
 /**
  * `--output <human|json>` and `--json`. They are added to every command that
  * honours them, at every level, so they work anywhere on the command line.
@@ -37,21 +34,7 @@ export function addOutputOptions(command: Command): Command {
     "--output <format>",
     "Output format (default: DDF_OUTPUT, then settings, then human)",
   ).choices(outputFormats);
-  formatOptions.add(output);
-  return addJsonOption(command.addOption(output));
-}
-
-/**
- * `--json` alone, for `bundle`, whose `-o, --output <path>` is a directory
- * until #177 renames it.
- */
-export function addJsonOption(
-  command: Command,
-  description = "Shortcut for --output json",
-): Command {
-  const json = new Option("--json", description);
-  formatOptions.add(json);
-  return command.addOption(json);
+  return command.addOption(output).addOption(new Option("--json", "Shortcut for --output json"));
 }
 
 /** `--read-only`: refuse anything that writes to a remote API. */
@@ -106,12 +89,8 @@ export async function resolveOutputFormat(
   let flag: OutputFormat | undefined;
   for (let current: Command | null = command; current && !flag; current = current.parent) {
     const level = current;
-    // Only the format options: `bundle -o, --output <path>` is a directory.
     const given = (key: string) =>
-      level.options.some((o) => o.attributeName() === key && formatOptions.has(o)) &&
-      level.getOptionValueSource(key) === "cli"
-        ? level.getOptionValue(key)
-        : undefined;
+      level.getOptionValueSource(key) === "cli" ? level.getOptionValue(key) : undefined;
     flag = levelFormat(given("json"), given("output"));
   }
   const format = flag ?? (await defaultFormat(context));
@@ -122,7 +101,7 @@ export async function resolveOutputFormat(
 /**
  * The output format before commander has parsed anything, for `--help` and
  * parse errors: `args` are walked down `program` with the same rules as
- * {@link resolveOutputFormat}, so `bundle --output <path>` is not a format.
+ * {@link resolveOutputFormat}.
  */
 export async function guessOutputFormat(context: CliContext, program: Command, args: string[]) {
   let current = program;
@@ -147,9 +126,8 @@ export async function guessOutputFormat(context: CliContext, program: Command, a
         value = next;
         index++;
       }
-      if (!formatOptions.has(option)) continue;
       if (option.attributeName() === "json") json = true;
-      else output = value;
+      else if (option.attributeName() === "output") output = value;
       continue;
     }
     const child = current.commands.find((c) => c.name() === arg || c.aliases().includes(arg));

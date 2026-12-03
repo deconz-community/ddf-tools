@@ -41,8 +41,8 @@ async function setup() {
     );
   const upload = (args: string[] = [], options: CliRunOptions = {}, input = ddf) =>
     run(
-      ["--upload", "--store-url", storeUrl, "--store-token", author.secret, ...args],
-      options,
+      ["--upload", "--store-url", storeUrl, ...args],
+      { ...options, env: { DDF_STORE_TOKEN: author.secret, ...options.env } },
       input,
     );
   const bundleIds = () =>
@@ -93,10 +93,10 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
     expect(result.stdout + result.stderr).not.toContain(ESC);
   });
 
-  it("uploads with the requested bundle status", async () => {
+  it("uploads at the requested --state", async () => {
     const { upload, requests } = await setup();
 
-    await upload(["--store-bundle-status", "beta"]);
+    await upload(["--state", "beta"]);
 
     // The author is no contributor: the store refuses beta, but the request asked for it.
     expect(requests.map((url) => [url.pathname, url.searchParams.get("state")])).toEqual([
@@ -143,7 +143,7 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
   it("exits 3 with the auth login hint when the store rejects the token", async () => {
     const { upload, bundleIds } = await setup();
 
-    const result = await upload(["--store-token", "wrong-token", "--json"]);
+    const result = await upload(["--json"], { env: { DDF_STORE_TOKEN: "wrong-token" } });
 
     expect(result.code).toBe(3);
     expect(result.stdout).toBe("");
@@ -191,6 +191,21 @@ describe("bundle --upload", { timeout: 30_000 }, () => {
     expect(bundleIds()).toHaveLength(1);
     expect(authorizations).toEqual([`Bearer ${secret}`]);
   });
+
+  it("finds the store and the token in the saved store account", async () => {
+    const { secret, fetch, run, bundleIds, authorizations } = await setup();
+    const login = await runCli(["auth", "login", "--store", "--token-stdin", "--url", storeUrl], {
+      fetch,
+      stdin: secret,
+    });
+    authorizations.splice(0);
+
+    const result = await run(["--upload"], { env: { DDF_TOOLS_CONFIG_DIR: login.configDir } });
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(bundleIds()).toHaveLength(1);
+    expect(authorizations).toEqual([`Bearer ${secret}`]);
+  });
 });
 
 describe("bundle usage errors", { timeout: 30_000 }, () => {
@@ -199,7 +214,7 @@ describe("bundle usage errors", { timeout: 30_000 }, () => {
     const cases: Array<[string[], string, string | undefined]> = [
       [[], "missing_target", undefined],
       [["-o", join(directory, "missing")], "path_not_found", undefined],
-      [["--upload", "--store-bundle-status", "gamma"], "invalid_state", undefined],
+      [["--upload", "--state", "gamma"], "invalid_state", undefined],
       [["--upload", "--file-modified-method", "atime"], "invalid_method", undefined],
       [["-o", directory, "-g", join(directory, "missing")], "path_not_found", undefined],
       [["-o", directory], "path_not_found", join(directory, "missing.json")],
@@ -214,40 +229,20 @@ describe("bundle usage errors", { timeout: 30_000 }, () => {
   });
 });
 
-describe("bundle --output <path>", { timeout: 30_000 }, () => {
+describe("bundle -o, --out-dir <path>", { timeout: 30_000 }, () => {
   it("writes the bundle and lists it as JSON", async () => {
     const { run, ddf } = await setup();
-    const out = await temporaryDirectory("ddf-cli-bundle-out-");
 
-    const result = await run(["-o", out, "--json"]);
+    for (const flag of ["-o", "--out-dir"]) {
+      const out = await temporaryDirectory("ddf-cli-bundle-out-");
+      const result = await run([flag, out, "--json"]);
 
-    expect(result.code, result.stderr).toBe(0);
-    const [written] = (await readdir(out)).filter((name) => name.endsWith(".ddb"));
-    expect(result.json()).toEqual({
-      bundles: [expect.objectContaining({ source: ddf, path: join(out, written!) })],
-    });
-  });
-
-  it("still writes the bundle to a directory next to the global --output <human|json>", async () => {
-    const { ddf } = await setup();
-    const out = await temporaryDirectory("ddf-cli-bundle-out-");
-
-    for (const flag of ["-o", "--output"]) {
-      const result = await runCli([
-        "--output",
-        "json",
-        "bundle",
-        ddf,
-        flag,
-        out,
-        "--file-modified-method",
-        "mtime",
-      ]);
-      expect([result.code, result.stderr], flag).toEqual([0, ""]);
-      expect(result.json(), flag).toMatchObject({ bundles: [{ source: ddf }] });
+      expect(result.code, result.stderr).toBe(0);
+      const [written] = (await readdir(out)).filter((name) => name.endsWith(".ddb"));
+      expect(result.json(), flag).toEqual({
+        bundles: [expect.objectContaining({ source: ddf, path: join(out, written!) })],
+      });
     }
-
-    expect((await readdir(out)).filter((name) => name.endsWith(".ddb"))).toHaveLength(1);
   });
 
   it("takes a directory named json for -o, not an output format", async () => {
@@ -260,5 +255,52 @@ describe("bundle --output <path>", { timeout: 30_000 }, () => {
     expect(result.code, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/written to json\/starkvind_air_purifier-[0-9a-f]{8}\.ddb\n$/);
     expect((await readdir(join(parent, "json"))).length).toBe(1);
+  });
+});
+
+describe("bundle --output <human|json>", { timeout: 30_000 }, () => {
+  it("prints JSON with --output json, --json or the global --output json", async () => {
+    const { run, ddf } = await setup();
+    const out = await temporaryDirectory("ddf-cli-bundle-out-");
+
+    for (const args of [["--output", "json"], ["--json"], ["--output=json"]]) {
+      const result = await run(["-o", out, ...args]);
+      expect([result.code, result.stderr], args.join(" ")).toEqual([0, ""]);
+      expect(result.json(), args.join(" ")).toMatchObject({ bundles: [{ source: ddf }] });
+    }
+    const global = await runCli([
+      "--output",
+      "json",
+      "bundle",
+      ddf,
+      "-o",
+      out,
+      "--file-modified-method",
+      "mtime",
+    ]);
+    expect([global.code, global.stderr]).toEqual([0, ""]);
+    expect(global.json()).toMatchObject({ bundles: [{ source: ddf }] });
+  });
+
+  it("lets the flag win over DDF_OUTPUT and DDF_OUTPUT win over human", async () => {
+    const { run, ddf } = await setup();
+    const out = await temporaryDirectory("ddf-cli-bundle-out-");
+
+    const human = await run(["-o", out, "--output", "human"], { env: { DDF_OUTPUT: "json" } });
+    const json = await run(["-o", out], { env: { DDF_OUTPUT: "json" } });
+
+    expect(human.code, human.stderr).toBe(0);
+    expect(human.stdout).toMatch(/written to /);
+    expect(json.code, json.stderr).toBe(0);
+    expect(json.json()).toMatchObject({ bundles: [{ source: ddf }] });
+  });
+
+  it("exits 2 when --output is given a directory", async () => {
+    const { run, directory } = await setup();
+
+    const result = await run(["--output", directory]);
+
+    expect(result.code).toBe(2);
+    expect(await readdir(directory)).not.toContainEqual(expect.stringMatching(/\.ddb$/));
   });
 });

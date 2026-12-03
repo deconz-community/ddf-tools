@@ -4,6 +4,8 @@ A command line tool for working with DDFs.
 
 ## Installation
 
+Requires Node.js 22 or newer.
+
 ```bash
 npm install -g @deconz-community/cli
 ```
@@ -73,7 +75,7 @@ Make sure the DDFs are valid before bundling them.
 ddf-tools bundle --help
 ddf-tools bundle -o ./output/ devices/ikea/starkvind_air_purifier.json
 ddf-tools bundle -o ./output/ devices/
-ddf-tools bundle --upload devices/
+ddf-tools bundle --upload --state beta devices/
 ```
 
 Written bundles and upload URLs go to stdout, one line each; progress, warnings and per-file
@@ -82,12 +84,12 @@ bundle, with a warning.
 
 Exit codes: 0 when every bundle is built (and written or uploaded); 1 when a DDF cannot be
 bundled or written, or when the store refuses every bundle; 2 for usage errors (neither `--upload`
-nor `-o`, a missing path, an unknown status or method, no generic directory, `--read-only` with
+nor `-o`, a missing path, an unknown state or method, no generic directory, `--read-only` with
 `--upload`); 3, 4 or 5 when the store refuses the token, is not found or cannot be reached; 6 when
 the store takes only some of the bundles. `--upload` reports each bundle like `store bundle upload`.
 
-`--json` turns on JSON output; `--output` cannot, because it is the output directory here (as are
-`DDF_OUTPUT=json` and the `output` setting). It prints
+`--output json` or `--json` turns on JSON output, as everywhere (also `DDF_OUTPUT=json` and the
+`output` setting). It prints
 `{ "bundles": [{ source, name, hash, validation, path? }], "results"?: [...] }`, where `validation`
 is `success`, `error` or `skipped` (`--no-validate`), `path` is set with `-o`, and `results` is the
 per-file upload result of `store bundle upload`, with `--upload` only.
@@ -102,7 +104,7 @@ If a directory is provided, all json files in the directory will be bundled.
 The directory where all generic files are located.
 If not provided, the bundler will look for the generic directory in parent directories.
 
-##### -o, --output <path>
+##### -o, --out-dir <path>
 
 The directory where the bundled DDFs will be saved.
 Defaults to the DDF directory.
@@ -117,7 +119,9 @@ The private key to sign the DDFs with. If upload enabled your private key will b
 
 ##### --upload
 
-Upload the DDFs to the DDF server.
+Upload the DDFs to the DDF server, like `store bundle upload`. The store token comes from
+`DDF_STORE_TOKEN`, else the store account saved by `ddf-tools auth login --store`; without one, the
+bundles are uploaded anonymously and the store refuses them (exit code 3).
 
 ##### -s, --store-url <url>
 
@@ -127,15 +131,10 @@ The url of the DDF server to upload the DDFs to. Defaults to `DDF_STORE_URL`, th
 
 Refuse `--upload` (also `DDF_READ_ONLY=1`).
 
-##### --store-token <token>
+##### --state <state>
 
-The store token to authenticate with the DDF server. Without it, the CLI uses `DDF_STORE_TOKEN`,
-then the store account saved by `ddf-tools auth login --store`, and uploads anonymously when none is
-known. When it is given, the saved accounts are not consulted, not even for the URL.
-
-##### --store-bundle-status <status>
-
-Status of the bundle (alpha, beta, stable) (default: "alpha")
+The state to upload the bundles at: `alpha`, `beta` or `stable` (default: `alpha`). Beta and
+stable need a contributor account.
 
 ##### --file-modified-method <method>
 
@@ -147,17 +146,12 @@ Enable debug mode.
 
 #### Store uploads
 
-Upload an existing DDB bundle or upload every `.ddb` file in a directory. Both commands
-report success or failure for each file; uploads default to the `alpha` state. They will be
-removed in 2.0.0: use `store bundle upload` (see [Store](#store)).
+To publish bundles that are already built, use `store bundle upload` (see [Store](#store)):
 
 ```bash
-ddf-tools upload ./output/device.ddb --store-url https://store.example --store-token <token>
-ddf-tools bulk upload ./output/ --store-url https://store.example --store-token <token> --state beta
+ddf-tools auth login --store
+ddf-tools store bundle upload ./output/ --state beta
 ```
-
-`--state` accepts `alpha`, `beta`, or `stable`. Beta and stable publishing requires a
-contributor account.
 
 #### Bulk operations
 
@@ -172,8 +166,8 @@ Limited to 100 files at a time.
 ddf-tools bulk uuid ./devices/
 ```
 
-Like `bundle --upload` and `upload`, it sends `--store-token`, else `DDF_STORE_TOKEN`, else the saved
-store account.
+Like `bundle --upload`, it sends `DDF_STORE_TOKEN`, else the saved store account
+(`ddf-tools auth login --store`).
 
 `bulk uuid` also accepts `-s, --store-url` and is refused by `--read-only` or `DDF_READ_ONLY=1`,
 because it reserves UUIDs on the store.
@@ -253,8 +247,7 @@ ddf-tools store health get
   published, does not stop the others. In human output, one line per uploaded file on stdout and
   one per failure on stderr; `--json` prints
   `{ "results": [{ file, success: true, id, url } | { file, success: false, error: { code, message } }] }`.
-  It exits 0 when every file is uploaded, 6 when only some are, 1 when none is. It replaces
-  `upload` and `bulk upload`, and takes no `--store-token`.
+  It exits 0 when every file is uploaded, 6 when only some are, 1 when none is.
 - `ddf-tools store api` reaches any endpoint and always prints JSON: a raw path relative to the
   store root (`store api GET /v1/bundles?vendor=IKEA`, `store api GET /health`) or a named
   endpoint (`store api bundle.get --param id=<id>`). `--body <json|@file|->` sends a JSON body;
@@ -303,8 +296,7 @@ options and the JSON Schema of `--body`).
 
 `--read-only` or `DDF_READ_ONLY=1` refuses every remote write with exit code 2 and
 `kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
-calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload`, `upload`,
-`bulk upload` and `bulk uuid`. It cannot be saved in the settings.
+calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload` and `bulk uuid`. It cannot be saved in the settings.
 
 #### Settings
 

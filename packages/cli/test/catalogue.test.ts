@@ -97,6 +97,14 @@ describe("--help --json", () => {
 
     await expect(result.stdout).toMatchFileSnapshot("__snapshots__/store-help.json");
   });
+
+  it("keeps the bundle and bulk catalogues stable (update the snapshots on purpose only)", async () => {
+    const bundle = await runCli(["bundle", "--help", "--json"]);
+    const bulk = await runCli(["bulk", "uuid", "--help", "--json"]);
+
+    await expect(bundle.stdout).toMatchFileSnapshot("__snapshots__/bundle-help.json");
+    await expect(bulk.stdout).toMatchFileSnapshot("__snapshots__/bulk-uuid-help.json");
+  });
 });
 
 describe("a group without its subcommand", () => {
@@ -127,10 +135,8 @@ describe("--help and the output format", () => {
     expect(human.stdout).toContain("Usage:");
   });
 
-  it("does not take bundle --output <path> for a format", async () => {
-    const result = await runCli(["bundle", "--output", "dist", "--help"], {
-      env: { DDF_OUTPUT: "json" },
-    });
+  it("follows bundle --output, which is the output format like everywhere", async () => {
+    const result = await runCli(["bundle", "--output", "json", "--help"]);
 
     expect(JSON.parse(result.stdout)).toMatchObject({ command: "ddf-tools bundle" });
   });

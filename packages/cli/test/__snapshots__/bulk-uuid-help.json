@@ -1,0 +1,45 @@
+{
+  "name": "uuid",
+  "command": "ddf-tools bulk uuid",
+  "description": "Add missing UUID on DDF file.",
+  "destructive": false,
+  "arguments": [
+    {
+      "name": "path",
+      "description": "Source DDF file / directory",
+      "required": true
+    }
+  ],
+  "options": [
+    {
+      "flags": "-s, --store-url <url>",
+      "name": "--store-url",
+      "short": "-s",
+      "description": "The store that generates the UUIDs (default: DDF_STORE_URL, then the default store account, then https://ddf.cryonet.io)",
+      "type": "string"
+    },
+    {
+      "flags": "--read-only",
+      "name": "--read-only",
+      "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
+      "type": "boolean"
+    },
+    {
+      "flags": "--output <format>",
+      "name": "--output",
+      "description": "Output format (default: DDF_OUTPUT, then settings, then human)",
+      "type": "string",
+      "choices": [
+        "human",
+        "json"
+      ]
+    },
+    {
+      "flags": "--json",
+      "name": "--json",
+      "description": "Shortcut for --output json",
+      "type": "boolean"
+    }
+  ],
+  "body": null
+}
