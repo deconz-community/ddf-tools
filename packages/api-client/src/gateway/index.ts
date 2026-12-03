@@ -20,6 +20,19 @@ export {
   type GatewayClientOptions,
   type GatewayRequest,
 } from "./client.js";
+export { createApiKey, type CreateApiKeyOptions } from "./api-key.js";
+export {
+  findGateway,
+  type FindGatewayOptions,
+  type FindGatewayResult,
+  type FoundGateway,
+} from "./find.js";
+export {
+  discoverPhoscon,
+  PHOSCON_DISCOVERY_URL,
+  type DiscoverPhosconOptions,
+  type PhosconGateway,
+} from "./discovery.js";
 export * as config from "./endpoints/config.js";
 export * as light from "./endpoints/light.js";
 export * as sensor from "./endpoints/sensor.js";
