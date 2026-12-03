@@ -34,6 +34,24 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Overrides the client's `timeout` for this call. */
   timeout?: number;
+  /** Extra headers for this call; they override the client's own. */
+  headers?: HeadersInit;
+  /**
+   * Returns the body as received, without the entry point's normalization nor
+   * schema check (errors still throw).
+   */
+  raw?: boolean;
+}
+
+/** What the transport knows about a call when it hands a response to its hooks. */
+export interface ResponseContext {
+  endpoint: EndpointDefinition;
+  method: string;
+  url: string;
+  /** The endpoint's path with its parameters filled in, without the entry point's prefix. */
+  path: string;
+  status: number;
+  raw: boolean;
 }
 
 export type RequestArgs<E extends EndpointDefinition> =
@@ -64,11 +82,19 @@ export interface TransportHooks<Options extends BaseClientOptions> {
   prepare(request: { method: string; headers: Headers; options: Options }): {
     credentials?: RequestInit["credentials"];
   };
+  /** A path inserted between the base URL and the endpoint's path (the gateway's `/api/<key>`). */
+  pathPrefix?(endpoint: EndpointDefinition, options: Options): string;
   /**
    * Turns a non-2xx response into an `ApiError`. A failure while reading the
    * body (abort, timeout, lost connection) becomes a `network` error.
    */
-  toError(response: Response, context: { method: string; url: string }): Promise<ApiError>;
+  toError(response: Response, context: ResponseContext): Promise<ApiError>;
+  /**
+   * Turns a 2xx JSON body into the call's result, before the schema check; it
+   * may throw an `ApiError` (an error reported with a 200 status). On an `empty`
+   * endpoint it sees the body when there is one, and its result is dropped.
+   */
+  transform?(data: unknown, context: ResponseContext): unknown;
 }
 
 const schemaCache = new WeakMap<EndpointDefinition, Map<string, z.ZodType>>();
@@ -89,7 +115,7 @@ function paramsSchema(endpoint: EndpointDefinition, locations: ParamLocation[]):
   return schema;
 }
 
-const ALL_LOCATIONS: ParamLocation[] = ["path", "query", "body", "form"];
+const ALL_LOCATIONS: ParamLocation[] = ["path", "query", "body", "form", "json"];
 
 function trimTrailingSlashes(url: string): string {
   let end = url.length;
@@ -124,13 +150,22 @@ function validateParams(
   return values;
 }
 
-function buildUrl(baseUrl: string, endpoint: EndpointDefinition, params: Record<string, unknown>) {
+function fillPath(endpoint: EndpointDefinition, params: Record<string, unknown>) {
   const definitions = endpoint.params as ParamDefinitions;
   // A `:name` that is not a declared path parameter (a MAC in a raw path) stays as written.
-  const path = endpoint.path.replace(/:([A-Za-z_]\w*)/g, (match, name: string) =>
+  return endpoint.path.replace(/:([A-Za-z_]\w*)/g, (match, name: string) =>
     definitions[name]?.in === "path" ? encodeURIComponent(String(params[name])) : match,
   );
-  const url = new URL(`${trimTrailingSlashes(baseUrl)}${path}`);
+}
+
+function buildUrl(
+  baseUrl: string,
+  prefix: string,
+  endpoint: EndpointDefinition,
+  params: Record<string, unknown>,
+) {
+  const definitions = endpoint.params as ParamDefinitions;
+  const url = new URL(`${trimTrailingSlashes(baseUrl)}${prefix}${fillPath(endpoint, params)}`);
   for (const [name, param] of Object.entries(definitions)) {
     if (param.in !== "query") continue;
     const value = params[name];
@@ -161,6 +196,11 @@ function buildBody(
       }
     }
     return form;
+  }
+  const whole = definitions.find(([, param]) => param.in === "json");
+  if (whole) {
+    headers.set("Content-Type", "application/json");
+    return JSON.stringify(params[whole[0]]);
   }
   if (definitions.some(([, param]) => param.in === "body")) {
     const body: Record<string, unknown> = {};
@@ -214,10 +254,18 @@ export function createApiClient<Options extends BaseClientOptions>(
     const options = current;
     const values = validateParams(endpoint, params, ALL_LOCATIONS);
     const method = endpoint.method;
-    const url = buildUrl(options.baseUrl, endpoint, values);
+    const path = fillPath(endpoint, values);
+    const url = buildUrl(
+      options.baseUrl,
+      hooks.pathPrefix?.(endpoint, options) ?? "",
+      endpoint,
+      values,
+    );
     const headers = new Headers();
     const body = buildBody(endpoint, values, headers);
     const { credentials } = hooks.prepare({ method, headers, options });
+    new Headers(requestOptions.headers).forEach((value, name) => headers.set(name, value));
+    const raw = requestOptions.raw === true;
 
     const timeout = requestOptions.timeout ?? options.timeout;
     const timeoutSignal = timeout === undefined ? undefined : AbortSignal.timeout(timeout);
@@ -264,10 +312,11 @@ export function createApiClient<Options extends BaseClientOptions>(
       throw networkError(cause);
     }
 
+    const context = { endpoint, method, url, path, status: response.status, raw };
     if (!response.ok) {
       let error: ApiError;
       try {
-        error = await hooks.toError(response, { method, url });
+        error = await hooks.toError(response, context);
       } catch (cause) {
         throw networkError(cause);
       }
@@ -276,7 +325,23 @@ export function createApiClient<Options extends BaseClientOptions>(
 
     const kind = endpoint.response.type;
     if (kind === "empty") {
-      await response.body?.cancel();
+      if (!hooks.transform) {
+        await response.body?.cancel();
+        return undefined;
+      }
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (cause) {
+        throw networkError(cause);
+      }
+      let data: unknown;
+      try {
+        data = text.trim() === "" ? undefined : JSON.parse(text);
+      } catch {
+        data = undefined;
+      }
+      if (data !== undefined) hooks.transform(data, context);
       return undefined;
     }
     if (kind === "blob") {
@@ -311,6 +376,9 @@ export function createApiClient<Options extends BaseClientOptions>(
         cause,
       });
     }
+    // The hook still runs on a raw call, to throw the errors a 2xx body reports.
+    if (hooks.transform) data = hooks.transform(data, context);
+    if (raw) return data;
     if (endpoint.response.type === "json") {
       const checked = endpoint.response.schema.safeParse(data);
       if (!checked.success) {
@@ -331,6 +399,7 @@ export function createApiClient<Options extends BaseClientOptions>(
     url(endpoint: EndpointDefinition, params?: unknown) {
       return buildUrl(
         current.baseUrl,
+        hooks.pathPrefix?.(endpoint, current) ?? "",
         endpoint,
         validateParams(endpoint, params, ["path", "query"]),
       );

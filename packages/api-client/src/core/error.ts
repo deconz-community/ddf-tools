@@ -16,6 +16,11 @@ export interface ApiErrorInit {
   /** The HTTP status, when a response was received. */
   status?: number;
   details?: unknown;
+  /**
+   * The changes a gateway applied before reporting an error in the same
+   * response (a partial success), normalized like a successful result.
+   */
+  partial?: unknown;
   method?: string;
   url?: string;
   cause?: unknown;
@@ -28,6 +33,7 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   readonly status: number | undefined;
   readonly details: unknown;
+  readonly partial: unknown;
   readonly method: string | undefined;
   readonly url: string | undefined;
 
@@ -37,6 +43,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.status = init.status;
     this.details = init.details;
+    this.partial = init.partial;
     this.method = init.method;
     this.url = init.url;
   }

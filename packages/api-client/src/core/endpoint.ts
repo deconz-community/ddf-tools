@@ -14,9 +14,10 @@ export type KnownParam = "hidden" | `${string}/${string}`;
  * - `path`: replaces `:name` in the endpoint path;
  * - `query`: one query-string entry, repeated for arrays;
  * - `body`: one field of the JSON body;
- * - `form`: one field of a multipart body (a `Blob`, a `{ name, content }` file, or an array of them).
+ * - `form`: one field of a multipart body (a `Blob`, a `{ name, content }` file, or an array of them);
+ * - `json`: the whole JSON body, for an endpoint whose body is not an object (a list). At most one per endpoint.
  */
-export type ParamLocation = "path" | "query" | "body" | "form";
+export type ParamLocation = "path" | "query" | "body" | "form" | "json";
 
 /**
  * Neutral metadata on a parameter, shared by every entry point and read by
