@@ -162,6 +162,35 @@ export const groupSchema = z.strictObject({
   lightsequence: z.array(id).optional(),
 });
 
+/** `rest_groups.cpp · getAllScenes`: one scene of a group's list. */
+export const sceneSummarySchema = z.strictObject({
+  name: z.string(),
+  lights: z.array(id),
+  transitiontime: z.number(),
+});
+
+/** `rest_groups.cpp · getSceneAttributes`: a scene, with the state it saves for each light. */
+export const sceneSchema = z.strictObject({
+  name: z.string(),
+  lights: z.array(
+    z.strictObject({
+      id,
+      on: z.boolean(),
+      bri: z.number(),
+      // The color fields are only sent for lights with color, by `colormode`.
+      x: z.number().optional(),
+      y: z.number().optional(),
+      ct: z.number().optional(),
+      hue: z.number().optional(),
+      sat: z.number().optional(),
+      colormode: z.string().optional(),
+      transitiontime: z.number(),
+    }),
+  ),
+  /** `Scene::State`: 0 for a normal scene. */
+  state: z.number(),
+});
+
 /** A collection keyed by resource id: `{ "1": {…}, "2": {…} }`. */
 export const collectionOf = <T extends z.ZodType>(item: T) => z.record(id, item);
 
