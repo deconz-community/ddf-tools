@@ -158,7 +158,11 @@ export async function* openEvents(
     closed = true;
     notify();
   });
-  const abort = () => socket.close();
+  // Ends the iteration at once: the close event waits for the server to answer the close.
+  const abort = () => {
+    socket.close();
+    notify();
+  };
   options.signal?.addEventListener("abort", abort, { once: true });
 
   try {

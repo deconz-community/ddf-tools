@@ -31,6 +31,18 @@ function walk(command: Command, visit: (command: Command) => void) {
   for (const child of command.commands) walk(child, visit);
 }
 
+/** The exit codes of every command, as `ddf-tools --help` lists them (see `ExitCode`). */
+const EXIT_CODES_HELP = `
+Exit codes:
+  0  Success
+  1  Generic failure
+  2  Usage: bad flags, validation, read-only
+  3  Authentication
+  4  Not found
+  5  Network or timeout
+  6  Partial success
+  7  watch --until: the condition was not met before --timeout or --count`;
+
 /** The whole `ddf-tools` command tree for one run. */
 export function createProgram(context: CliContext): Command {
   const program = new TypedCommand()
@@ -44,6 +56,7 @@ export function createProgram(context: CliContext): Command {
   (program as unknown as Command).addOption(gatewayOption());
 
   const root = program as unknown as Command;
+  root.addHelpText("after", EXIT_CODES_HELP);
   root.addCommand(validateCommand(context));
   root.addCommand(bundleCommand(context));
   root.addCommand(bulkCommand(context));

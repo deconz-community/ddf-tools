@@ -1,10 +1,7 @@
 import { ApiError } from "@deconz-community/api-client/store";
 import { CommanderError } from "commander";
 
-/**
- * The exit codes of every `ddf-tools` command. `7` (`--until` not met) arrives
- * with `watch`.
- */
+/** The exit codes of every `ddf-tools` command. */
 export const ExitCode = {
   success: 0,
   failure: 1,
@@ -13,6 +10,8 @@ export const ExitCode = {
   notFound: 4,
   network: 5,
   partial: 6,
+  /** `watch --until`: `--timeout` or `--count` came before the condition. */
+  untilNotMet: 7,
 } as const;
 
 export type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
@@ -24,6 +23,7 @@ export type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
  * - `auth`: no credentials where some are needed;
  * - `config`: the config file cannot be read or written;
  * - `validation`: local files are not valid DDFs (`validate`, `bulk uuid`);
+ * - `until-not-met`: a `watch --until` stopped before its condition was met;
  * - `filesystem`: a local file cannot be read, built or written;
  * - `internal`: anything unexpected.
  */
@@ -34,6 +34,7 @@ export type FailureKind =
   | "auth"
   | "config"
   | "validation"
+  | "until-not-met"
   | "filesystem"
   | "internal";
 

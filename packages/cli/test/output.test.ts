@@ -140,3 +140,19 @@ describe("the closest output flag", () => {
     expect(json.json()).toEqual({ status: "healthy" });
   });
 });
+
+describe("ddf-tools --help", () => {
+  it("lists every exit code, 0 to 7", async () => {
+    const result = await runCli(["--help"]);
+
+    expect(result.code).toBe(0);
+    const table = result.stdout.slice(result.stdout.indexOf("Exit codes:"));
+    expect(
+      table
+        .split("\n")
+        .slice(1, 9)
+        .map((line) => line.trim().split(/\s+/)[0]),
+    ).toEqual(["0", "1", "2", "3", "4", "5", "6", "7"]);
+    expect(table).toMatch(/^\s+7\s+.*--until/m);
+  });
+});

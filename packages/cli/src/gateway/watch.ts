@@ -49,10 +49,13 @@ export function gatewayWatchCommand(
   options: { connect(command: Command): Promise<GatewayClient>; hints: ErrorHints },
 ): Command {
   const command = new Command("watch").description(
-    "Print every event of the gateway as it arrives, unrecognized messages included, without a snapshot",
+    "Print every event of the gateway as it arrives, unrecognized messages included, without a snapshot, until --timeout, --count, --until or Ctrl-C",
   );
   addWatchOptions(command);
-  command.addHelpText("after", "\nExample:\n  ddf-tools gateway watch --json --timeout 60s");
+  command.addHelpText(
+    "after",
+    '\nExamples:\n  ddf-tools gateway watch --json --timeout 60s\n  ddf-tools gateway watch --json --until "r=sensors" --until "state.buttonevent=1002|2002" --timeout 60s',
+  );
   annotateCommand(command, { destructive: false });
 
   command.action(async (_options, self: Command) => {
@@ -81,7 +84,8 @@ export function gatewayWatchCommand(
               message.valid ? message.event : { type: "unvalidated", raw: message.raw },
             );
           } else runtime.stdout.write(`${clockTime(runtime.now())} ${humanLine(message)}\n`);
-          return true;
+          // `--until` tests the message as received, unrecognized ones included.
+          return { event: message.valid ? message.event : message.raw };
         },
       });
     });

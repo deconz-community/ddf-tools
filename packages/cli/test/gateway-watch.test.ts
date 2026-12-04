@@ -102,6 +102,7 @@ describe("gateway <module> watch", () => {
         "--merged",
         "--timeout",
         "--count",
+        "--until",
         "--reconnect",
         "--websocket-url",
         "--read-only",
@@ -566,5 +567,306 @@ describe("the gateway's websocket", () => {
 
     expect(result.code).toBe(2);
     expect(result.error().error.code).toBe("invalid_url");
+  });
+});
+
+/** A `changed` event of sensor `id`. */
+function sensorChanged(id: string, state: Record<string, unknown>) {
+  return { t: "event", e: "changed", r: "sensors", id, state };
+}
+
+describe("watch --until", () => {
+  it("stops at the first event that meets the condition, which is the last line, with exit code 0", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli(["gw", "sensor", "watch", "--json", "--until", "state.presence=true"]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: false }));
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    gateway.plugin.emit(sensorChanged("1", { daylight: true }));
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    const output = lines(result.stdout).filter((line) => line.type !== "snapshot");
+    expect(output).toEqual([
+      sensorChanged("2", { presence: false }),
+      sensorChanged("2", { presence: true }),
+    ]);
+    expect(result.stderr).toBe("");
+  });
+
+  it("exits 7 with until-not-met when --timeout comes first", async () => {
+    const { gateway, cli, opened } = setup();
+    let fire: (() => void) | undefined;
+
+    const running = cli(
+      [
+        "gw",
+        "sensor",
+        "watch",
+        "2",
+        "--json",
+        "--until",
+        "state.presence=true",
+        "--timeout",
+        "60s",
+      ],
+      { onTimer: (_ms, callback) => (fire = callback) },
+    );
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: false }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fire!();
+    const result = await running;
+
+    expect(result.code).toBe(7);
+    expect(lines(result.stdout).at(-1)).toEqual(sensorChanged("2", { presence: false }));
+    const { error } = result.error();
+    expect(error).toMatchObject({ kind: "until-not-met", code: "until_not_met" });
+    expect(error.message).toContain("state.presence=true");
+    expect(error.hint).toMatch(/--timeout/);
+    expect(error.hint).toMatch(/physical/);
+    expect(error.hint).not.toMatch(/reconnect|lost/i);
+  });
+
+  it("exits 7 when --count comes first, counting the events printed", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli([
+      "gw",
+      "sensor",
+      "watch",
+      "2",
+      "--json",
+      "--until",
+      "state.presence=true",
+      "--count",
+      "2",
+    ]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: false }));
+    gateway.plugin.emit(sensorChanged("2", { lastupdated: "x" }));
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await running;
+
+    expect(result.code).toBe(7);
+    expect(lines(result.stdout).filter((line) => line.type !== "snapshot")).toHaveLength(2);
+    expect(result.error().error.kind).toBe("until-not-met");
+  });
+
+  it("counts the event that meets the condition: when --count is reached on it, --until wins", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli([
+      "gw",
+      "sensor",
+      "watch",
+      "2",
+      "--json",
+      "--until",
+      "state.presence=true",
+      "--count",
+      "2",
+    ]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: false }));
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+  });
+
+  it("still exits 0 on Ctrl-C, and 5 when the websocket closes", async () => {
+    const interrupted = setup();
+    let interrupt: (() => void) | undefined;
+    const running = interrupted.cli(["gw", "watch", "--json", "--until", "state.on"], {
+      onInterrupt: (send) => (interrupt = send),
+    });
+    await interrupted.opened();
+    interrupt!();
+    expect((await running).code).toBe(0);
+
+    const dropped = setup();
+    const closing = dropped.cli(["gw", "watch", "--json", "--until", "state.on"]);
+    await dropped.opened();
+    dropped.gateway.plugin.closeSockets();
+    const result = await closing;
+    expect(result.code).toBe(5);
+    expect(result.error().error.code).toBe("websocket_closed");
+  });
+
+  it("never tests a snapshot, initial or resync", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli([
+      "gw",
+      "sensor",
+      "watch",
+      "2",
+      "--json",
+      "--reconnect",
+      "--until",
+      "type=snapshot",
+      "--count",
+      "1",
+    ]);
+    await opened();
+    gateway.plugin.closeSockets();
+    await opened(2);
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await running;
+
+    expect(result.code).toBe(7);
+    expect(lines(result.stdout).filter((line) => line.type === "snapshot")).toHaveLength(2);
+    // `type` is no field of a sensor event: a warning comes first.
+    const failure = JSON.parse(result.stderr.trim().split("\n").at(-1)!).error as Record<
+      string,
+      string
+    >;
+    expect(failure.hint).toMatch(/reconnected/);
+  });
+
+  it("tests the event as received with --merged, not the resource printed", async () => {
+    const { gateway, cli, opened } = setup();
+    const watch = (until: string) =>
+      cli(["gw", "sensor", "watch", "2", "--json", "--merged", "--until", until, "--count", "1"]);
+
+    const onResource = watch("resource.name");
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    expect((await onResource).code).toBe(7);
+
+    const onEvent = watch("state.presence=true");
+    await opened(2);
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await onEvent;
+    expect(result.code, result.stderr).toBe(0);
+    expect(lines(result.stdout).at(-1)).toMatchObject({ type: "resource", id: "2" });
+  });
+
+  it("does not test the events the filters leave out", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli([
+      "gw",
+      "sensor",
+      "watch",
+      "2",
+      "--json",
+      "--event",
+      "changed",
+      "--until",
+      "id",
+      "--count",
+      "1",
+    ]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("1", { daylight: true }));
+    gateway.plugin.emit({ t: "event", e: "deleted", r: "sensors", id: "2" });
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(lines(result.stdout).at(-1)).toEqual(sensorChanged("2", { presence: true }));
+  });
+
+  it("stops across every resource followed, at the first that meets the condition", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli(["gw", "sensor", "watch", "--json", "--until", "state.daylight=true"]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    gateway.plugin.emit(sensorChanged("1", { daylight: true }));
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(lines(result.stdout).at(-1)).toMatchObject({ id: "1" });
+  });
+
+  it("ends human output on the lines of the event that met the condition", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli(["gw", "light", "watch", "2", "--until", "state.bri>=100"]);
+    await opened();
+    gateway.plugin.emit({ ...lightOn, state: { bri: 50 } });
+    gateway.plugin.emit({ ...lightOn, state: { on: true, bri: 128 } });
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout.trim().split("\n").slice(-2)).toEqual([
+      '12:03:41 light 2 "Ceiling" state.on false → true',
+      '12:03:41 light 2 "Ceiling" state.bri 50 → 128',
+    ]);
+  });
+
+  it("tests every message of gateway watch, unrecognized ones as received", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli(["gw", "watch", "--json", "--until", "extra.deep.0=1"]);
+    await opened();
+    gateway.plugin.emit(lightOn);
+    gateway.plugin.emit({ t: "event", e: "changed", r: "foo", id: "9", extra: { deep: [1] } });
+    const result = await running;
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(lines(result.stdout).at(-1)).toMatchObject({ type: "unvalidated" });
+  });
+
+  it("refuses a malformed expression with exit code 2 before connecting", async () => {
+    const { gateway, cli } = setup();
+
+    for (const args of [
+      ["gw", "sensor", "watch", "--json", "--until", "state.presence=true", "--until", "a!b"],
+      ["gw", "watch", "--json", "--until", "=1"],
+    ]) {
+      const result = await cli(args);
+      expect(result.code).toBe(2);
+      expect(result.error().error).toMatchObject({ kind: "usage", code: "invalid_until" });
+      expect(result.error().error.hint).toMatch(/path\[operator value\]/);
+    }
+    expect(gateway.plugin.sockets).toHaveLength(0);
+  });
+
+  it("warns on stderr about a path the module's events do not have, and still watches", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli([
+      "gw",
+      "sensor",
+      "watch",
+      "2",
+      "--json",
+      "--until",
+      "buttonevent=1002",
+      "--until",
+      "state.presence",
+      "--until",
+      "attr.name",
+      "--until",
+      "sensor.config.on",
+      "--count",
+      "1",
+    ]);
+    await opened();
+    gateway.plugin.emit(sensorChanged("2", { presence: true }));
+    const result = await running;
+
+    expect(result.code).toBe(7);
+    const warnings = result.stderr.split("\n").filter((line) => !line.startsWith("{"));
+    expect(warnings.filter(Boolean)).toHaveLength(1);
+    expect(warnings[0]).toContain("buttonevent");
+  });
+
+  it("does not check the paths of gateway watch", async () => {
+    const { gateway, cli, opened } = setup();
+
+    const running = cli(["gw", "watch", "--json", "--until", "anything.at.all", "--count", "1"]);
+    await opened();
+    gateway.plugin.emit(lightOn);
+    const result = await running;
+
+    expect(result.code).toBe(7);
+    expect(result.stderr.trim().split("\n")).toHaveLength(1);
   });
 });

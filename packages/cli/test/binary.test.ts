@@ -1,4 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -57,7 +58,7 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((done) => (server ? server.close(() => done()) : done())));
 
 /** Runs the built `ddf-tools` in a child process, with a throwaway home and config. */
-function ddfTools(args: string[], stdin = "") {
+function ddfTools(args: string[], stdin = "", env: Record<string, string> = {}) {
   return new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
     const child = execFile(
       process.execPath,
@@ -69,6 +70,7 @@ function ddfTools(args: string[], stdin = "") {
           USERPROFILE: home,
           XDG_CONFIG_HOME: join(home, ".config"),
           APPDATA: join(home, "AppData"),
+          ...env,
         },
       },
       (error, stdout, stderr) => done({ code: error ? Number(error.code) : 0, stdout, stderr }),
@@ -175,5 +177,59 @@ describe("built ddf-tools binary", { timeout: 30_000 }, () => {
     expect(result.stderr).toContain("Error:");
     expect([json.code, json.stdout]).toEqual([5, ""]);
     expect(JSON.parse(json.stderr)).toMatchObject({ error: { kind: "network" } });
+  });
+
+  it("exits 7 from watch --until when --timeout comes first", async () => {
+    // A websocket server that accepts the handshake, then sends one event that does not match.
+    const sent = { t: "event", e: "changed", r: "lights", id: "2", state: { on: false } };
+    const websocket = createServer();
+    const sockets: Array<{ destroy(): void }> = [];
+    websocket.on("upgrade", (request, socket) => {
+      sockets.push(socket);
+      const accept = createHash("sha1")
+        .update(
+          `${String(request.headers["sec-websocket-key"])}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`,
+        )
+        .digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      const payload = Buffer.from(JSON.stringify(sent));
+      socket.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload]));
+      // Answers the client's close frame, as the gateway does, so the client can exit.
+      socket.on("data", (frame: Buffer) => {
+        if ((frame[0]! & 0x0f) === 0x8) socket.end(Buffer.from([0x88, 0x00]));
+      });
+      socket.on("error", () => {});
+    });
+    await new Promise<void>((done) => websocket.listen(0, "127.0.0.1", done));
+    const { port } = websocket.address() as { port: number };
+
+    try {
+      const result = await ddfTools(
+        [
+          "gateway",
+          "watch",
+          "--json",
+          "--websocket-url",
+          `ws://127.0.0.1:${port}`,
+          "--until",
+          "state.on=true",
+          "--timeout",
+          "1s",
+        ],
+        "",
+        { DDF_GATEWAY_URL: "http://127.0.0.1:9", DDF_GATEWAY_API_KEY: "0123456789" },
+      );
+
+      expect(result.code, result.stderr).toBe(7);
+      expect(JSON.parse(result.stdout)).toEqual(sent);
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: { kind: "until-not-met", code: "until_not_met" },
+      });
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise((done) => websocket.close(done));
+    }
   });
 });

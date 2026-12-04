@@ -113,6 +113,30 @@ describe("gateway events", () => {
     expect(socket.readyState).toBe(3);
   });
 
+  it("ends on abort without waiting for the server to answer the close", async () => {
+    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    class Lingering extends plugin.WebSocket {
+      // Like a real socket, close() only starts the closing handshake: no close event until the server answers.
+      override close() {
+        (this as { readyState: number }).readyState = this.CLOSING;
+      }
+    }
+    const client = createGatewayClient({
+      baseUrl: "http://gateway.test",
+      apiKey: FAKE_API_KEY,
+      fetch: plugin.fetch,
+      websocketUrl: "ws://gateway.test:443",
+      WebSocket: Lingering,
+    });
+    const controller = new AbortController();
+    const iterator = client.events({ signal: controller.signal })[Symbol.asyncIterator]();
+    const next = iterator.next();
+    const socket = await opened(plugin);
+    controller.abort();
+    expect(await next).toEqual({ done: true, value: undefined });
+    expect(socket.readyState).toBe(2);
+  });
+
   it("throws a network error when the websocket closes before it opens", async () => {
     const plugin = createFakePlugin({ fixture: minimalFixture() });
     class Refused extends plugin.WebSocket {

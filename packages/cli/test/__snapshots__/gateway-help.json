@@ -213,7 +213,7 @@
         {
           "name": "watch",
           "command": "ddf-tools gateway light watch",
-          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until stopped",
+          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until --timeout, --count, --until or Ctrl-C",
           "destructive": false
         }
       ]
@@ -298,7 +298,7 @@
         {
           "name": "watch",
           "command": "ddf-tools gateway sensor watch",
-          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until stopped",
+          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until --timeout, --count, --until or Ctrl-C",
           "destructive": false
         }
       ]
@@ -347,7 +347,7 @@
         {
           "name": "watch",
           "command": "ddf-tools gateway group watch",
-          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until stopped",
+          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until --timeout, --count, --until or Ctrl-C",
           "destructive": false
         }
       ]
@@ -561,7 +561,7 @@
         {
           "name": "watch",
           "command": "ddf-tools gateway alarm-system watch",
-          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until stopped",
+          "description": "Print a snapshot of the resources (the whole module without ids), then each event about them, until --timeout, --count, --until or Ctrl-C",
           "destructive": false
         }
       ]
@@ -780,7 +780,7 @@
     {
       "name": "watch",
       "command": "ddf-tools gateway watch",
-      "description": "Print every event of the gateway as it arrives, unrecognized messages included, without a snapshot",
+      "description": "Print every event of the gateway as it arrives, unrecognized messages included, without a snapshot, until --timeout, --count, --until or Ctrl-C",
       "destructive": false
     },
     {

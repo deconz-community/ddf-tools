@@ -3,9 +3,11 @@ import { Command, Option } from "commander";
 import { annotateCommand } from "../core/catalogue";
 import { resolveOutputFormat, type CliContext } from "../core/context";
 import { CliError, ExitCode, rethrowWithHints } from "../core/errors";
+import { writeWarning } from "../core/output";
 import { resolveResourceId } from "../gateway/resolve";
 import type { EndpointGroup } from "./group";
 import { invocation } from "./group";
+import { pathKnown } from "./until";
 import {
   addWatchOptions,
   clockTime,
@@ -79,7 +81,7 @@ export function moduleWatchCommand(
   const support = group.watch!;
   const command = new Command("watch")
     .description(
-      "Print a snapshot of the resources (the whole module without ids), then each event about them, until stopped",
+      "Print a snapshot of the resources (the whole module without ids), then each event about them, until --timeout, --count, --until or Ctrl-C",
     )
     .argument("[ids...]", "The resources: ids, uniqueids or names");
   if (watched.device) {
@@ -97,7 +99,7 @@ export function moduleWatchCommand(
   addGroupOptions(command);
   command.addHelpText(
     "after",
-    `\nExample:\n  ddf-tools ${group.name} ${module} watch <id> --json --timeout 60s`,
+    `\nExamples:\n  ddf-tools ${group.name} ${module} watch <id> --json --timeout 60s\n  ddf-tools ${group.name} ${module} watch <id> --json --until "state.on=true" --timeout 60s`,
   );
   annotateCommand(command, {
     destructive: false,
@@ -109,6 +111,16 @@ export function moduleWatchCommand(
       const { runtime } = context;
       const format = await resolveOutputFormat(context, self);
       const settings = watchSettings(self);
+      const schemas = support.schemas?.(r) ?? [];
+      for (const condition of settings.until ?? []) {
+        if (schemas.length === 0 || schemas.some((schema) => pathKnown(schema, condition.path))) {
+          continue;
+        }
+        writeWarning(
+          runtime,
+          `--until ${condition.source}: the ${resource} events have no field ${condition.path.join(".")}; the condition may never be met (paths are relative to the event, such as state.buttonevent).`,
+        );
+      }
       const merged = self.getOptionValue("merged") === true;
       const mac = self.getOptionValue("device") as string | undefined;
       const client = await group.connect(invocation(self, context));
@@ -174,7 +186,7 @@ export function moduleWatchCommand(
         }
       }
 
-      function message(received: WatchMessage): boolean {
+      function message(received: WatchMessage): { event: unknown } | false {
         if (!received.valid) return false;
         const event = received.event;
         const id = support.subject(event, r);
@@ -203,7 +215,8 @@ export function moduleWatchCommand(
           printHuman(id, kind, event, before);
         }
         if (kind === "deleted") cache.delete(id);
-        return true;
+        // `--until` tests the event as received, even with `--merged`.
+        return { event };
       }
 
       function printHuman(id: string, kind: string, event: Item, before: Item | undefined) {
