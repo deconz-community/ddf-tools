@@ -37,7 +37,16 @@ export * as config from "./endpoints/config.js";
 export * as light from "./endpoints/light.js";
 export * as sensor from "./endpoints/sensor.js";
 export * as group from "./endpoints/group.js";
+export * as device from "./endpoints/device.js";
+export * as ddf from "./endpoints/ddf.js";
+export * as alarmSystem from "./endpoints/alarm-system.js";
+export * as touchlink from "./endpoints/touchlink.js";
+export * as userparameter from "./endpoints/userparameter.js";
+export * as capabilities from "./endpoints/capabilities.js";
+export * as info from "./endpoints/info.js";
+export { uploadBundles, type GatewayBundleFile, type GatewayBundleUploadResult } from "./upload.js";
 export {
+  alarmSystemEventSchema,
   gatewayEventSchema,
   groupEventSchema,
   lightEventSchema,
@@ -54,9 +63,16 @@ export {
   type DeconzErrorItem,
 } from "./errors.js";
 export {
+  alarmSystemSchema,
   basicConfigSchema,
+  capabilitiesSchema,
   configSchema,
+  ddfDescriptorSchema,
+  ddfDescriptorsSchema,
+  ddfSchema,
+  deviceSchema,
   groupSchema,
   lightSchema,
   sensorSchema,
+  touchlinkScanSchema,
 } from "./schemas.js";

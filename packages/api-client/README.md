@@ -16,12 +16,14 @@ await gw.request(light.setState, { id: "2", on: true }); // { on: true }
 for await (const message of gw.events()) if (message.valid) console.log(message.event);
 ```
 
-- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
+- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `device`, `ddf`, `alarmSystem`, `touchlink`, `userparameter`, `capabilities`, `info`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
 - Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
 - Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
 - A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
 - `findGateway({ uris, apiKey, bridgeId })` diagnoses a gateway without throwing: `ok`, `invalid_api_key`, `bridge_id_mismatch` or `unreachable`.
 - `discoverPhoscon()` asks the Phoscon service which gateways run behind your public address; `discoverSsdp()` (from `/gateway/node`) searches the LAN.
+- `uploadBundles(gw, files)` uploads DDF bundles one request per file and returns one result per file (`success`, then `id` or `error.code`), without throwing for a refused file. `ddf.getBundle` returns the bundle as a `Blob`.
+- `device` (the plugin's « unstable » API) names a device by its uniqueid (`00:11:22:33:44:55:66:77`). Arming or disarming an alarm system requires `code0`.
 - `gw.events()` connects to `websocketUrl` when given, otherwise to `wss://` and `websocketport_wss` for an `https` base URL, `ws://` and `websocketport` otherwise. It does not reconnect: the iteration ends when the connection closes.
 
 ## Gateway tests

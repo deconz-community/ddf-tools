@@ -70,18 +70,12 @@ describe("gateway events", () => {
     const messages = take(iterator, 3);
     await opened(plugin);
     plugin.emit({ t: "event", e: "scene-called", r: "scenes", gid: "1", scid: "1" });
-    const alarm = {
-      t: "event",
-      e: "changed",
-      r: "alarmsystems",
-      id: "1",
-      state: { armstate: "disarmed" },
-    };
-    plugin.emit(alarm);
+    const unknown = { t: "event", e: "changed", r: "spaceships", id: "1", state: { warp: 9 } };
+    plugin.emit(unknown);
     plugin.emit("not json");
     expect(await messages).toEqual([
       { valid: true, event: { t: "event", e: "scene-called", r: "scenes", gid: "1", scid: "1" } },
-      { valid: false, raw: alarm },
+      { valid: false, raw: unknown },
       { valid: false, raw: "not json" },
     ]);
     await iterator.return?.();

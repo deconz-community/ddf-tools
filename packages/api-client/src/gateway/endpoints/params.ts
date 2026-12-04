@@ -53,3 +53,13 @@ export const historyQuery = {
     sample: "2026-01-01T00:00:00",
   },
 } as const;
+
+/** A device's uniqueid in the path (`00:11:22:33:44:55:66:77`), its MAC address. */
+export const deviceUniqueId = {
+  in: "path",
+  schema: z.string().regex(/^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){7}$/),
+  description: "The device's uniqueid: its MAC address, as `00:11:22:33:44:55:66:77`.",
+  knownParam: "device/uniqueid",
+  resource: "device",
+  sample: "00:11:22:33:44:55:66:77",
+} as const;

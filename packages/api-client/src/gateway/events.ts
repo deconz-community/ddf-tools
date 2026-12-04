@@ -38,12 +38,27 @@ export const sceneCalledEventSchema = z.looseObject({
   scid: z.string(),
 });
 
+/**
+ * An alarm system changed (`alarm_system_event_handler.cpp · pushEventToWebsocket`):
+ * every `attr`, `config` or `state` value of the changed kind.
+ */
+export const alarmSystemEventSchema = z.looseObject({
+  t: z.literal("event"),
+  e: z.literal("changed"),
+  r: z.literal("alarmsystems"),
+  id: z.string(),
+  attr: values.optional(),
+  config: values.optional(),
+  state: values.optional(),
+});
+
 /** Every websocket event the client recognizes. */
 export const gatewayEventSchema = z.union([
   lightEventSchema,
   sensorEventSchema,
   groupEventSchema,
   sceneCalledEventSchema,
+  alarmSystemEventSchema,
 ]);
 
 export type GatewayEvent = z.output<typeof gatewayEventSchema>;

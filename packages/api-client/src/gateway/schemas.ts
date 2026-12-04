@@ -162,6 +162,108 @@ export const groupSchema = z.strictObject({
   lightsequence: z.array(id).optional(),
 });
 
+/** One subdevice of `getDevice`: its attributes, then its items as `{ value, lastupdated }`. */
+const subDeviceSchema = z.looseObject({ uniqueid: z.string(), type: z.string().optional() });
+
+/** `rest_devices.cpp · getDevice`: a device, its DDF and its subdevices. */
+export const deviceSchema = z.strictObject({
+  uniqueid: z.string(),
+  subdevices: z.array(subDeviceSchema),
+  productid: z.string().optional(),
+  ddf_policy: z.string().optional(),
+  ddf_hash: z.string().optional(),
+  name: z.string().optional(),
+  manufacturername: z.string().optional(),
+  modelid: z.string().optional(),
+  swversion: z.string().optional(),
+  lastseen: z.string().optional(),
+  lastannounced: z.string().optional(),
+});
+
+/** `rest_devices.cpp · ddfSerializeV1`: a DDF, as the plugin runs it. */
+export const ddfSchema = z.looseObject({
+  schema: z.string().optional(),
+  uuid: z.string().optional(),
+  manufacturername: z.union([z.string(), z.array(z.string())]).optional(),
+  modelid: z.union([z.string(), z.array(z.string())]).optional(),
+  product: z.string().optional(),
+  status: z.string().optional(),
+  subdevices: z.array(values).optional(),
+});
+
+/**
+ * One bundle of `rest_ddf.cpp · REST_DDF_GetDescriptors`: the bundle's `DESC`
+ * chunk, and the hash of the whole file.
+ */
+export const ddfDescriptorSchema = z.looseObject({
+  uuid: z.string().optional(),
+  product: z.string().optional(),
+  version_deconz: z.string().optional(),
+  last_modified: z.string().optional(),
+  device_identifiers: z.array(z.array(z.string())).optional(),
+  file_hash: z.string(),
+});
+
+/** A page of descriptors, keyed by bundle hash; `next` is the next page, when there is one. */
+export const ddfDescriptorsSchema = z
+  .object({ next: z.number().optional() })
+  .catchall(ddfDescriptorSchema);
+
+const armModeSchema = z.enum(["disarmed", "armed_stay", "armed_night", "armed_away"]);
+
+/** `rest_alarmsystems.cpp · alarmSystemToMap`. */
+export const alarmSystemSchema = z.strictObject({
+  name: z.string(),
+  config: z.looseObject({ armmode: armModeSchema, configured: z.boolean() }),
+  state: z.looseObject({
+    armstate: z.enum([
+      "disarmed",
+      "armed_stay",
+      "armed_night",
+      "armed_away",
+      "exit_delay",
+      "entry_delay",
+      "in_alarm",
+      "arming_stay",
+      "arming_night",
+      "arming_away",
+    ]),
+    seconds_remaining: z.number(),
+  }),
+  devices: z.record(z.string(), z.looseObject({ armmask: z.string() })),
+});
+
+/** `rest_touchlink.cpp · getTouchlinkScanResults`. */
+export const touchlinkScanSchema = z.strictObject({
+  scanstate: z.enum(["scanning", "idle"]),
+  lastscan: z.string(),
+  result: z.record(
+    z.string(),
+    z.looseObject({
+      address: z.string(),
+      factorynew: z.boolean(),
+      rssi: z.number(),
+      channel: z.number(),
+      panid: z.number(),
+    }),
+  ),
+});
+
+const capacity = z.looseObject({ available: z.number(), total: z.number() });
+
+/** `rest_capabilities.cpp · getCapabilities`. */
+export const capabilitiesSchema = z.looseObject({
+  lights: capacity,
+  sensors: capacity,
+  groups: capacity,
+  scenes: capacity,
+  schedules: capacity,
+  rules: capacity,
+  resourcelinks: capacity,
+  streaming: z.looseObject({ available: z.number(), total: z.number(), channels: z.number() }),
+  timezones: z.object({ values: z.array(z.string()) }),
+});
+
 /** A collection keyed by resource id: `{ "1": {…}, "2": {…} }`. */
 export const collectionOf = <T extends z.ZodType>(item: T) => z.record(id, item);
 

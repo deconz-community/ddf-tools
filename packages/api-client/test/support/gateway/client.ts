@@ -6,6 +6,7 @@ import {
 import { createFakePlugin, FAKE_API_KEY, type FakePluginOptions } from "./fake-plugin.ts";
 import { minimalFixture } from "./minimal-fixture.ts";
 import { apiKeyRoutes, gatewayRoutes, type KeyRoutesOptions } from "./routes.ts";
+import { extraPublicRoutes, extraRoutes } from "./extra-routes.ts";
 
 export const gatewayUrl = "http://gateway.test";
 
@@ -24,8 +25,8 @@ export function fakeGateway(options: FakeGatewayOptions = {}) {
     fixture: options.fixture ?? minimalFixture(),
     mode: options.mode,
     apiKeys: options.apiKeys,
-    routes: [...(options.routes ?? []), ...gatewayRoutes()],
-    publicRoutes: [...(options.publicRoutes ?? []), ...keys.routes],
+    routes: [...(options.routes ?? []), ...gatewayRoutes(), ...extraRoutes()],
+    publicRoutes: [...(options.publicRoutes ?? []), ...keys.routes, ...extraPublicRoutes()],
   });
   // Collected rather than printed: tests that care read them.
   const mismatches: ResponseMismatch[] = [];
