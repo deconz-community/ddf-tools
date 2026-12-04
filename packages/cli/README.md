@@ -293,6 +293,52 @@ ddf-tools store health get
   endpoint (`store api bundle.get --param id=<id>`). `--body <json|@file|->` sends a JSON body;
   `--param` values are merged on top.
 
+#### Gateway
+
+`ddf-tools gateway <module> <command>` (alias `gw`) drives a deCONZ gateway. The commands are
+generated from the gateway API client, one module per client module: `config`, `light`, `sensor`,
+`group`, `scene`, `device`, `ddf`, `alarm-system`, `rule`, `schedule`, `resourcelink`, `touchlink`,
+`userparameter`, `capabilities` and `info`. `ddf-tools gateway --help` lists them.
+
+```bash
+ddf-tools gw light list
+ddf-tools gw light set-state Ceiling --on --bri 128
+ddf-tools gw light set-state 2 --body '{"xy":[0.3,0.3]}' --no-on
+ddf-tools gw sensor set-schedule Thermostat W127 --body @schedule.json
+ddf-tools gw device introspect-item 00:15:8d:00:00:00:00:03-01-0406 state/presence
+echo 1234 | ddf-tools gw alarm-system disarm 1 --code0-stdin
+ddf-tools gw ddf upload plug.ddb sensor.ddb
+ddf-tools gw api GET /lights/2
+ddf-tools gw api light.setState --param id=2 --body -
+```
+
+- Path parameters are positionals, in path order; query parameters and scalar body fields are
+  flags (`--bri 128`, `--on`/`--no-on`). Objects and lists go in `--body <json|@file|->`, and the
+  flags are merged on top. An endpoint whose whole body is a list or any JSON value (thermostat
+  schedule, user parameter) takes it from `--body` alone. Parameters are validated before the
+  call: a failure exits 2.
+- `-g, --gateway <profile>`, accepted anywhere after `gateway`, picks a profile. Without it the
+  CLI uses `DDF_GATEWAY_URL` with `DDF_GATEWAY_API_KEY`, then `DDF_GATEWAY`, then the default
+  profile (see [Gateway profiles](#gateway-profiles)). Without any, it exits 3 with the
+  `auth login` hint, like when the gateway refuses the key.
+- A light, sensor, group, scene, rule, schedule, resource link or alarm system is given by its id,
+  its exact `uniqueid`, its exact name (case-insensitive) or a part of a single name. When several
+  match, the command exits 2 and lists the candidates (in `candidates` of the JSON error); when
+  none does, it exits 4. A destructive command takes no part of a name. A device is given by its
+  `uniqueid`.
+- Destructive commands (`delete`, `config reset`…) ask for confirmation on a terminal, and need
+  `--yes` otherwise. Secret fields (`code0`) are read only from stdin (`--code0-stdin`).
+- A partial success (the gateway applied some fields and refused others) exits 6; the hint shows
+  what was applied.
+- `gateway ddf upload <files…>` uploads `.ddb` bundles, one request per file;
+  `--json` prints `{ "results": [{ file, success: true, id } | { file, success: false, error: { code, message } }] }`.
+  It exits 0 when every file is uploaded, 6 when only some are, 1 when none is.
+- `ddf-tools gateway api` reaches any endpoint and always prints JSON: a raw path after
+  `/api/<key>`, which the CLI adds (`gw api GET /lights/3`), or a named endpoint
+  (`gw api light.setState --param id=3 --body -`), validated like the generated command. `--raw`
+  prints the response as the gateway sent it, before normalization.
+- `auth` creates and revokes API keys: those endpoints are not in the group.
+
 #### Output, exit codes and errors
 
 `--output <human|json>` (or `--json`) chooses the format; if it is given at several levels, the
@@ -320,7 +366,8 @@ a problem with the files themselves exits 1 (invalid DDF or JSON, a bundle that 
 a file that cannot be written). This holds for `validate`, `bundle` and `bulk uuid`.
 
 In JSON, a failure is written to stderr as one line, `{ "error": { kind, code, message, hint } }`,
-and stdout carries only the data. Besides the API kinds (`network`, `http`, `store`, `parse`),
+and stdout carries only the data. An ambiguous resource name adds `candidates: [{ id, name }]`.
+Besides the API kinds (`network`, `http`, `store`, `deconz`, `parse`),
 `kind` is `usage`, `policy`, `auth`, `config`, `validation` (invalid local files), `filesystem`
 (a local file cannot be written) or `internal`. When some files fail, `validate`, `bundle --upload`
 and `bulk uuid` still write their result on stdout, so the per-file details are there.

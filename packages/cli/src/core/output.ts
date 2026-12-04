@@ -57,9 +57,17 @@ function table(rows: unknown[], columns: string[], color: boolean): string[] {
   return [bold(line(columns), color), ...cells.map(line)];
 }
 
+/** `{ "1": {…}, "2": {…} }`, a collection keyed by id (the gateway's lists), as rows with their `id`. */
+function keyedRows(data: Record<string, unknown>): unknown[] | undefined {
+  const entries = Object.entries(data);
+  if (entries.length === 0 || !entries.every(([, value]) => isRecord(value))) return undefined;
+  return entries.map(([id, value]) => ({ id, ...(value as Record<string, unknown>) }));
+}
+
 /**
  * The `human` view of a result: a table of `columns` (or `id`/`name`/`type`)
  * for a list or an `{ items }` page, otherwise a flattened key/value list.
+ * With `columns`, a collection keyed by id is a list too.
  */
 export function renderHuman(
   data: unknown,
@@ -68,7 +76,13 @@ export function renderHuman(
   const { color } = options;
   if (!Array.isArray(data) && !isRecord(data)) return [scalar(data)];
   const page = isRecord(data) && Array.isArray(data.items);
-  const rows = Array.isArray(data) ? data : page ? (data.items as unknown[]) : undefined;
+  const rows = Array.isArray(data)
+    ? data
+    : page
+      ? (data.items as unknown[])
+      : options.columns
+        ? keyedRows(data)
+        : undefined;
   if (!rows) return keyValues(data, color);
 
   const columns =
@@ -104,14 +118,19 @@ export function writeResult(
 
 /** Writes a failure to stderr: `{ "error": { kind, code, message, hint } }` in JSON. */
 export function writeFailure(runtime: CliRuntime, format: OutputFormat, failure: Failure) {
-  const { kind, code, message, hint } = failure;
+  const { kind, code, message, hint, candidates } = failure;
   if (format === "json") {
-    runtime.stderr.write(`${JSON.stringify({ error: { kind, code, message, hint } })}\n`);
+    const error = { kind, code, message, hint, ...(candidates ? { candidates } : {}) };
+    runtime.stderr.write(`${JSON.stringify({ error })}\n`);
     return;
   }
   const color = colorEnabled(runtime, "stderr");
   runtime.stderr.write(`${red("Error:", color)} ${message}\n`);
   if (hint) runtime.stderr.write(`${dim("Hint:", color)} ${hint}\n`);
+  if (candidates) {
+    const list = candidates.map(({ id, name }) => `${name} (${id})`).join(", ");
+    runtime.stderr.write(`${dim("Candidates:", color)} ${list}\n`);
+  }
 }
 
 /** `count` followed by `singular`, or by `plural` (`singular` + "s" by default). */

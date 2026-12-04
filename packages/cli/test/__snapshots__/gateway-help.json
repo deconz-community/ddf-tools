@@ -1,0 +1,794 @@
+{
+  "name": "gateway",
+  "command": "ddf-tools gateway",
+  "aliases": [
+    "gw"
+  ],
+  "description": "Drive a deCONZ gateway: lights, sensors, groups, devices, DDFs…",
+  "commands": [
+    {
+      "name": "config",
+      "command": "ddf-tools gateway config",
+      "description": "Configuration",
+      "commands": [
+        {
+          "name": "full-state",
+          "command": "ddf-tools gateway config full-state",
+          "description": "Get the whole state of the gateway: its configuration, lights, groups, sensors, schedules, rules and resource links.",
+          "destructive": false
+        },
+        {
+          "name": "get-basic",
+          "command": "ddf-tools gateway config get-basic",
+          "description": "Get the gateway's name, versions and bridge ID. Needs no API key: use it to identify a gateway.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway config get",
+          "description": "Get the gateway's configuration.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway config update",
+          "description": "Change the gateway's configuration. Only the given fields change; the gateway ignores fields it does not know.",
+          "destructive": false
+        },
+        {
+          "name": "password",
+          "command": "ddf-tools gateway config password",
+          "description": "Change the admin password of the gateway (used by Phoscon and to create API keys).",
+          "destructive": false
+        },
+        {
+          "name": "reset-password",
+          "command": "ddf-tools gateway config reset-password",
+          "description": "Reset the admin password to its default. The gateway only accepts it from its own host, within 10 minutes of starting.",
+          "destructive": true
+        },
+        {
+          "name": "update-software",
+          "command": "ddf-tools gateway config update-software",
+          "description": "Install the available software update. On ARM gateways the result also carries `swupdate2.state`.",
+          "destructive": false
+        },
+        {
+          "name": "update-firmware",
+          "command": "ddf-tools gateway config update-firmware",
+          "description": "Flash the available Zigbee firmware update.",
+          "destructive": false
+        },
+        {
+          "name": "reset",
+          "command": "ddf-tools gateway config reset",
+          "description": "Reset the gateway to factory settings.",
+          "destructive": true
+        },
+        {
+          "name": "restart",
+          "command": "ddf-tools gateway config restart",
+          "description": "Restart the gateway's host.",
+          "destructive": true
+        },
+        {
+          "name": "restart-app",
+          "command": "ddf-tools gateway config restart-app",
+          "description": "Restart deCONZ.",
+          "destructive": true
+        },
+        {
+          "name": "shutdown",
+          "command": "ddf-tools gateway config shutdown",
+          "description": "Shut the gateway's host down.",
+          "destructive": true
+        },
+        {
+          "name": "wifi-scan",
+          "command": "ddf-tools gateway config wifi-scan",
+          "description": "Scan the Wi-Fi networks around the gateway (Raspberry Pi only).",
+          "destructive": false
+        },
+        {
+          "name": "get-wifi",
+          "command": "ddf-tools gateway config get-wifi",
+          "description": "Get the Wi-Fi state of the gateway (Raspberry Pi only).",
+          "destructive": false
+        },
+        {
+          "name": "wifi",
+          "command": "ddf-tools gateway config wifi",
+          "description": "Configure the gateway's Wi-Fi (Raspberry Pi only).",
+          "destructive": false
+        },
+        {
+          "name": "wifi-restore",
+          "command": "ddf-tools gateway config wifi-restore",
+          "description": "Restore the gateway's previous Wi-Fi configuration (Raspberry Pi only).",
+          "destructive": true
+        },
+        {
+          "name": "get-zigbee",
+          "command": "ddf-tools gateway config get-zigbee",
+          "description": "Get the Zigbee network configurations the firmware holds.",
+          "destructive": false
+        },
+        {
+          "name": "zigbee",
+          "command": "ddf-tools gateway config zigbee",
+          "description": "Write a Zigbee network configuration saved by the gateway (see `getZigbee`) back into the firmware. Devices may have to rejoin.",
+          "destructive": true
+        },
+        {
+          "name": "homebridge-reset",
+          "command": "ddf-tools gateway config homebridge-reset",
+          "description": "Reset Homebridge on the gateway (pairing and configuration).",
+          "destructive": true
+        },
+        {
+          "name": "export",
+          "command": "ddf-tools gateway config export",
+          "description": "Prepare a backup of the gateway's configuration, to download from Phoscon.",
+          "destructive": false
+        },
+        {
+          "name": "import",
+          "command": "ddf-tools gateway config import",
+          "description": "Restore the backup uploaded to the gateway, then restart.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "light",
+      "command": "ddf-tools gateway light",
+      "description": "Lights",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway light list",
+          "description": "List the lights, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway light get",
+          "description": "Get a light.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway light update",
+          "description": "Rename a light or change its attributes.",
+          "destructive": false
+        },
+        {
+          "name": "set-state",
+          "command": "ddf-tools gateway light set-state",
+          "description": "Change a light's state: on/off, brightness, color, effects, or the position of a window covering. Which fields apply depends on the device.",
+          "destructive": false
+        },
+        {
+          "name": "set-config",
+          "command": "ddf-tools gateway light set-config",
+          "description": "Change a light's configuration (startup values, limits, lock…).",
+          "destructive": false
+        },
+        {
+          "name": "search",
+          "command": "ddf-tools gateway light search",
+          "description": "Open the network to find new lights; read them with `getNew`.",
+          "destructive": false
+        },
+        {
+          "name": "get-new",
+          "command": "ddf-tools gateway light get-new",
+          "description": "Get the lights found by the last search, and when it ran (`lastscan`).",
+          "destructive": false
+        },
+        {
+          "name": "data",
+          "command": "ddf-tools gateway light data",
+          "description": "Get the recorded history of a light's state, oldest first.",
+          "destructive": false
+        },
+        {
+          "name": "remove-from-scenes",
+          "command": "ddf-tools gateway light remove-from-scenes",
+          "description": "Remove a light from every scene of its groups; it stays in the groups.",
+          "destructive": true
+        },
+        {
+          "name": "remove-from-groups",
+          "command": "ddf-tools gateway light remove-from-groups",
+          "description": "Remove a light from every group, and from their scenes.",
+          "destructive": true
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway light delete",
+          "description": "Delete a light. With `reset`, the device also leaves the network and resets to factory settings.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "sensor",
+      "command": "ddf-tools gateway sensor",
+      "description": "Sensors",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway sensor list",
+          "description": "List the sensors, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway sensor get",
+          "description": "Get a sensor.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway sensor create",
+          "description": "Create a virtual (CLIP) sensor that applications can update.",
+          "destructive": false
+        },
+        {
+          "name": "search",
+          "command": "ddf-tools gateway sensor search",
+          "description": "Open the network to find new sensors; read them with `getNew`.",
+          "destructive": false
+        },
+        {
+          "name": "get-new",
+          "command": "ddf-tools gateway sensor get-new",
+          "description": "Get the sensors found by the last search, and when it ran (`lastscan`).",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway sensor update",
+          "description": "Rename a sensor or change its mode.",
+          "destructive": false
+        },
+        {
+          "name": "set-config",
+          "command": "ddf-tools gateway sensor set-config",
+          "description": "Change a sensor's configuration. Which fields apply depends on the device: read them with `get`.",
+          "destructive": false
+        },
+        {
+          "name": "set-state",
+          "command": "ddf-tools gateway sensor set-state",
+          "description": "Change the state of a virtual (CLIP) sensor.",
+          "destructive": false
+        },
+        {
+          "name": "data",
+          "command": "ddf-tools gateway sensor data",
+          "description": "Get the recorded history of a sensor's state, oldest first.",
+          "destructive": false
+        },
+        {
+          "name": "set-schedule",
+          "command": "ddf-tools gateway sensor set-schedule",
+          "description": "Set a thermostat's transitions for some days of the week.",
+          "destructive": false
+        },
+        {
+          "name": "delete-schedule",
+          "command": "ddf-tools gateway sensor delete-schedule",
+          "description": "Clear a thermostat's transitions for some days of the week.",
+          "destructive": true
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway sensor delete",
+          "description": "Delete a sensor. With `reset`, the device also leaves the network and resets to factory settings.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "group",
+      "command": "ddf-tools gateway group",
+      "description": "Groups",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway group list",
+          "description": "List the groups, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway group get",
+          "description": "Get a group, with its lights and scenes.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway group create",
+          "description": "Create a group; add its lights with `update`.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway group update",
+          "description": "Rename a group or change its lights.",
+          "destructive": false
+        },
+        {
+          "name": "set-state",
+          "command": "ddf-tools gateway group set-state",
+          "description": "Change the state of every light in a group.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway group delete",
+          "description": "Delete a group and its scenes.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "scene",
+      "command": "ddf-tools gateway scene",
+      "description": "Scenes",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway scene list",
+          "description": "List the scenes of a group, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway scene get",
+          "description": "Get a scene, with the state it saves for each light.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway scene create",
+          "description": "Create a scene from the current state of the group's lights.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway scene update",
+          "description": "Rename a scene; change its light states with `setLightState`.",
+          "destructive": false
+        },
+        {
+          "name": "store",
+          "command": "ddf-tools gateway scene store",
+          "description": "Save the current state of the group's lights in the scene, replacing the saved one.",
+          "destructive": false
+        },
+        {
+          "name": "recall",
+          "command": "ddf-tools gateway scene recall",
+          "description": "Recall a scene: its lights take their saved state. `sid` may also be `next` or `prev`, to step through the group's scenes.",
+          "destructive": false
+        },
+        {
+          "name": "set-light-state",
+          "command": "ddf-tools gateway scene set-light-state",
+          "description": "Change the state a scene saves for one of its lights. `xy` takes precedence over `ct`.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway scene delete",
+          "description": "Delete a scene, from the gateway and from its lights.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "device",
+      "command": "ddf-tools gateway device",
+      "description": "Devices",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway device list",
+          "description": "List the uniqueid of every device.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway device get",
+          "description": "Get a device, its DDF policy and its subdevices with their items.",
+          "destructive": false
+        },
+        {
+          "name": "reload-ddf",
+          "command": "ddf-tools gateway device reload-ddf",
+          "description": "Reload the DDF files and bundles of a device.",
+          "destructive": false
+        },
+        {
+          "name": "set-ddf-policy",
+          "command": "ddf-tools gateway device set-ddf-policy",
+          "description": "Choose which DDF a device runs on: the latest bundle (stable first, or any), a pinned bundle, or the raw JSON files.",
+          "destructive": false
+        },
+        {
+          "name": "get-ddf",
+          "command": "ddf-tools gateway device get-ddf",
+          "description": "Get the DDF a device runs on, without the items' default values.",
+          "destructive": false
+        },
+        {
+          "name": "get-ddf-full",
+          "command": "ddf-tools gateway device get-ddf-full",
+          "description": "Get the DDF a device runs on, with every attribute of its items.",
+          "destructive": false
+        },
+        {
+          "name": "introspect",
+          "command": "ddf-tools gateway device introspect",
+          "description": "Get the introspection of a device (not implemented by the plugin yet).",
+          "destructive": false
+        },
+        {
+          "name": "introspect-item",
+          "command": "ddf-tools gateway device introspect-item",
+          "description": "Describe one item of a sensor: its type, range and, for `state/buttonevent`, its buttons and values.",
+          "destructive": false
+        },
+        {
+          "name": "set-install-code",
+          "command": "ddf-tools gateway device set-install-code",
+          "description": "Register the Zigbee 3.0 install code of a device, so that it can join securely.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "ddf",
+      "command": "ddf-tools gateway ddf",
+      "description": "DDF",
+      "commands": [
+        {
+          "name": "descriptors",
+          "command": "ddf-tools gateway ddf descriptors",
+          "description": "List the descriptors of the bundles on the gateway, keyed by bundle hash, 64 per page; `next` is the next page.",
+          "destructive": false
+        },
+        {
+          "name": "get-bundle",
+          "command": "ddf-tools gateway ddf get-bundle",
+          "description": "Download a bundle (`.ddb`) by its hash.",
+          "destructive": false
+        },
+        {
+          "name": "upload",
+          "command": "ddf-tools gateway ddf upload",
+          "description": "Upload .ddb bundles to the gateway, 512 kB at most each. Each file gets its own result.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "alarm-system",
+      "command": "ddf-tools gateway alarm-system",
+      "description": "Alarm systems",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway alarm-system list",
+          "description": "List the alarm systems, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway alarm-system get",
+          "description": "Get an alarm system, its configuration, state and devices.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway alarm-system update",
+          "description": "Rename an alarm system.",
+          "destructive": false
+        },
+        {
+          "name": "set-config",
+          "command": "ddf-tools gateway alarm-system set-config",
+          "description": "Set the PIN code and the delays of an alarm system.",
+          "destructive": false
+        },
+        {
+          "name": "add-device",
+          "command": "ddf-tools gateway alarm-system add-device",
+          "description": "Add a device to an alarm system: a sensor or light that triggers it in the modes of `armmask`, or a keypad or key fob that arms it.",
+          "destructive": false
+        },
+        {
+          "name": "remove-device",
+          "command": "ddf-tools gateway alarm-system remove-device",
+          "description": "Remove a device from an alarm system.",
+          "destructive": true
+        },
+        {
+          "name": "disarm",
+          "command": "ddf-tools gateway alarm-system disarm",
+          "description": "Disarm an alarm system.",
+          "destructive": false
+        },
+        {
+          "name": "arm-stay",
+          "command": "ddf-tools gateway alarm-system arm-stay",
+          "description": "Arm an alarm system in stay mode (at home).",
+          "destructive": false
+        },
+        {
+          "name": "arm-night",
+          "command": "ddf-tools gateway alarm-system arm-night",
+          "description": "Arm an alarm system in night mode.",
+          "destructive": false
+        },
+        {
+          "name": "arm-away",
+          "command": "ddf-tools gateway alarm-system arm-away",
+          "description": "Arm an alarm system in away mode (nobody home).",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "rule",
+      "command": "ddf-tools gateway rule",
+      "description": "Rules",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway rule list",
+          "description": "List the rules, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway rule get",
+          "description": "Get a rule, with its conditions and actions.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway rule create",
+          "description": "Create a rule: up to 8 conditions, all true, run up to 8 actions.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway rule update",
+          "description": "Rename, enable or disable a rule, or replace its conditions or actions.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway rule delete",
+          "description": "Delete a rule.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "schedule",
+      "command": "ddf-tools gateway schedule",
+      "description": "Schedules",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway schedule list",
+          "description": "List the schedules, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway schedule get",
+          "description": "Get a schedule, with its command and time.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway schedule create",
+          "description": "Create a schedule: a command and when to send it.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway schedule update",
+          "description": "Change a schedule's command, time or status.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway schedule delete",
+          "description": "Delete a schedule.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "resourcelink",
+      "command": "ddf-tools gateway resourcelink",
+      "description": "Resource links",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway resourcelink list",
+          "description": "List the resource links, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway resourcelink get",
+          "description": "Get a resource link, with the resources it groups.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway resourcelink create",
+          "description": "Create a resource link grouping resources an app created together.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway resourcelink update",
+          "description": "Rename a resource link or change the resources it groups.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway resourcelink delete",
+          "description": "Delete a resource link; the linked resources stay.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "touchlink",
+      "command": "ddf-tools gateway touchlink",
+      "description": "Touchlink",
+      "commands": [
+        {
+          "name": "scan",
+          "command": "ddf-tools gateway touchlink scan",
+          "description": "Start a touchlink scan; read its results with `getScan`. The gateway leaves its network while it scans.",
+          "destructive": false
+        },
+        {
+          "name": "get-scan",
+          "command": "ddf-tools gateway touchlink get-scan",
+          "description": "Get the state of the touchlink scan and the devices it found, keyed by id.",
+          "destructive": false
+        },
+        {
+          "name": "identify",
+          "command": "ddf-tools gateway touchlink identify",
+          "description": "Make a scanned device blink.",
+          "destructive": false
+        },
+        {
+          "name": "reset",
+          "command": "ddf-tools gateway touchlink reset",
+          "description": "Reset a scanned device to factory settings: it leaves its network.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "userparameter",
+      "command": "ddf-tools gateway userparameter",
+      "description": "User parameters",
+      "commands": [
+        {
+          "name": "list",
+          "command": "ddf-tools gateway userparameter list",
+          "description": "List the user parameters, keyed by key, as JSON text.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools gateway userparameter get",
+          "description": "Get one user parameter, as `{ <key>: <JSON text> }`.",
+          "destructive": false
+        },
+        {
+          "name": "create",
+          "command": "ddf-tools gateway userparameter create",
+          "description": "Store a value under a new numeric key, and return the key.",
+          "destructive": false
+        },
+        {
+          "name": "create-named",
+          "command": "ddf-tools gateway userparameter create-named",
+          "description": "Store a value under a key that does not exist yet.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools gateway userparameter update",
+          "description": "Store a value under a key, replacing the current one.",
+          "destructive": false
+        },
+        {
+          "name": "delete",
+          "command": "ddf-tools gateway userparameter delete",
+          "description": "Delete a user parameter.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "capabilities",
+      "command": "ddf-tools gateway capabilities",
+      "description": "Capabilities",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools gateway capabilities get",
+          "description": "Get the gateway's limits: how many lights, sensors, groups, scenes, rules… it can still hold, and its time zones.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "info",
+      "command": "ddf-tools gateway info",
+      "description": "Information",
+      "commands": [
+        {
+          "name": "timezones",
+          "command": "ddf-tools gateway info timezones",
+          "description": "List the time zones the gateway accepts for `config.update`'s `timezone`.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "api",
+      "command": "ddf-tools gateway api",
+      "description": "Call any endpoint: a raw path (`api GET <path>`) or a named endpoint (`api <module.key> --param k=v`). The output is always JSON.",
+      "destructive": false
+    }
+  ],
+  "options": [
+    {
+      "flags": "-g, --gateway <profile>",
+      "name": "--gateway",
+      "short": "-g",
+      "description": "The gateway profile (default: DDF_GATEWAY_URL + DDF_GATEWAY_API_KEY, then DDF_GATEWAY, then the default profile)",
+      "type": "string"
+    },
+    {
+      "flags": "--output <format>",
+      "name": "--output",
+      "description": "Output format (default: DDF_OUTPUT, then settings, then human)",
+      "type": "string",
+      "choices": [
+        "human",
+        "json"
+      ]
+    },
+    {
+      "flags": "--json",
+      "name": "--json",
+      "description": "Shortcut for --output json",
+      "type": "boolean"
+    },
+    {
+      "flags": "--read-only",
+      "name": "--read-only",
+      "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
+      "type": "boolean"
+    }
+  ]
+}

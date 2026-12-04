@@ -48,6 +48,16 @@ export interface GroupClient {
   ): Promise<unknown>;
   /** Turns a raw `api` path into the endpoint path the client expects. Defaults to as-is. */
   rawPath?(path: string): string;
+  /**
+   * The value to send for a path parameter that designates a `resource`
+   * (`light`…), from what the user typed: an id, a name… `params` holds the
+   * parameters resolved so far, in path order; `exact` refuses partial names.
+   */
+  resolve?(
+    resource: string,
+    value: string,
+    context: { params: Record<string, unknown>; exact: boolean },
+  ): Promise<string>;
 }
 
 /** What one command run knows when it opens its client. */
@@ -86,8 +96,9 @@ export interface EndpointGroup {
   hints?: ErrorHints;
   /**
    * Hand-written commands. Each one replaces, in place, the generated command
-   * of the same path `<group> <module> <name>`, even for an endpoint the
-   * generator leaves out (files), and gets the group's options.
+   * of the same path `<group> <module> <name>` (or of the endpoint it
+   * `replaces`), even for an endpoint the generator leaves out (files), and
+   * gets the group's options.
    */
   commands?: HandWrittenCommand[];
 }
@@ -95,6 +106,8 @@ export interface EndpointGroup {
 /** A command written by hand in a generated group, such as `store bundle upload`. */
 export interface HandWrittenCommand {
   module: string;
+  /** The key of the endpoint it replaces, when the command has another name (`uploadBundle` → `upload`). */
+  replaces?: string;
   create(context: CliContext): Command;
 }
 
@@ -285,7 +298,7 @@ function endpointCommand(
   for (const flag of plan.flags) {
     for (const option of flagOptions(flag)) command.addOption(option);
   }
-  if (plan.body) addBodyOption(command);
+  if (plan.takesBody) addBodyOption(command);
   if (binary) {
     command.addOption(
       new Option(
@@ -310,7 +323,7 @@ function endpointCommand(
         .filter(({ definition }) => definition.resource)
         .map(({ param, definition }) => [param, { resource: definition.resource }]),
     ),
-    body: plan.body,
+    body: plan.bodySchema,
   });
 
   command.action(async (...args: unknown[]) => {
@@ -325,10 +338,14 @@ function endpointCommand(
       if (binary) assertBinaryDestination(runtime, outFile);
       const bodyFlag = self.getOptionValue("body") as string | undefined;
       const body =
-        bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
+        bodyFlag === undefined
+          ? undefined
+          : plan.whole
+            ? await parseBody(bodyFlag, bodyReader(runtime), { any: true })
+            : await parseBody(bodyFlag, bodyReader(runtime));
       // A generated command takes a secret only from its own --<field>-stdin flag.
       assertNoSecretArgument(
-        body,
+        plan.whole ? undefined : (body as Record<string, unknown> | undefined),
         secrets,
         "--body",
         (field) => `Read it from stdin with ${stdinFlag(field)}.`,
@@ -346,6 +363,14 @@ function endpointCommand(
         await confirmDestructive(runtime, self, `"${[path, ...positionals].join(" ")}"`);
       }
       const client = await group.connect(invocation(self, context));
+      for (const { param, definition } of plan.positionals) {
+        const value = params[param];
+        if (!definition.resource || !client.resolve || typeof value !== "string") continue;
+        params[param] = await client.resolve(definition.resource, value, {
+          params,
+          exact: endpoint.destructive,
+        });
+      }
       const data = await client.request(endpoint, params, { raw: false });
       if (binary) {
         await saveDownload(runtime, format, data as Blob, {
@@ -396,7 +421,23 @@ function isEmptySuccess(error: unknown) {
   );
 }
 
-function rawEndpoint(method: HttpMethod, path: string, body: Record<string, unknown> | undefined) {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A raw `api` call: each field of an object body is a body parameter; any other body is sent whole. */
+function rawEndpoint(method: HttpMethod, path: string, body: unknown) {
+  if (body !== undefined && !isObject(body)) {
+    return {
+      method,
+      path,
+      category: "api",
+      destructive: false,
+      description: `${method} ${path}`,
+      params: { body: { in: "json" as const, schema: z.unknown(), description: "The body." } },
+      response: { type: "json" as const, schema: z.unknown() },
+    } satisfies EndpointDefinition;
+  }
   return {
     method,
     path,
@@ -404,7 +445,7 @@ function rawEndpoint(method: HttpMethod, path: string, body: Record<string, unkn
     destructive: false,
     description: `${method} ${path}`,
     params: Object.fromEntries(
-      Object.keys(body ?? {}).map((key) => [
+      Object.keys((body as Record<string, unknown> | undefined) ?? {}).map((key) => [
         key,
         { in: "body" as const, schema: z.unknown(), description: key },
       ]),
@@ -447,11 +488,14 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
       await resolveOutputFormat(context, self);
       const bodyFlag = self.getOptionValue("body") as string | undefined;
       const body =
-        bodyFlag === undefined ? undefined : await parseBody(bodyFlag, bodyReader(runtime));
+        bodyFlag === undefined
+          ? undefined
+          : await parseBody(bodyFlag, bodyReader(runtime), { any: true });
+      const fields = isObject(body) ? body : undefined;
       const secretHint = () =>
         "Give the body with --body @<file> or --body -, or use the generated command and its --<field>-stdin flag.";
       if (isInlineBody(bodyFlag)) {
-        assertNoSecretArgument(body, secrets, "an inline --body", secretHint);
+        assertNoSecretArgument(fields, secrets, "an inline --body", secretHint);
       }
       const paramValues = self.getOptionValue("param") as Record<string, string> | undefined;
       assertNoSecretArgument(
@@ -476,11 +520,11 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
             "Put the values in the path or in --body.",
           );
         }
-        if (method === "GET" && body) {
+        if (method === "GET" && body !== undefined) {
           throw usageError("A GET request has no body.", "Put query parameters in the path.");
         }
         endpoint = rawEndpoint(method, path, body);
-        params = { ...body };
+        params = body === undefined ? {} : fields ? { ...fields } : { body };
         rawPath = true;
       } else {
         const found = named.get(target);
@@ -504,8 +548,16 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
           );
         }
         endpoint = found;
+        const whole = Object.entries(found.params).find(([, param]) => param.in === "json")?.[0];
+        if (body !== undefined && !whole && !fields) {
+          throw usageError(
+            `${target} takes its body as an object of fields.`,
+            "Wrap the fields in an object: --body '{\"field\": …}'.",
+            "invalid_body",
+          );
+        }
         params = {
-          ...body,
+          ...(whole ? (body === undefined ? {} : { [whole]: body }) : fields),
           ...namedParams(found, paramValues ?? {}),
         };
       }
@@ -544,7 +596,8 @@ export function createGroupCommand(group: EndpointGroup, context: CliContext): C
   const handWritten = new Map<string, Command>(
     (group.commands ?? []).map((written) => {
       const command = written.create(context);
-      return [`${written.module} ${command.name()}`, command];
+      const name = written.replaces ? kebabCase(written.replaces) : command.name();
+      return [`${written.module} ${name}`, command];
     }),
   );
   const modules = new Map<string, Command>();

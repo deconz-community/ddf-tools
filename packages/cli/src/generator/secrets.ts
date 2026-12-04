@@ -31,11 +31,22 @@ function propertyNames(schema: unknown, names = new Set<string>()): Set<string> 
   return names;
 }
 
+/** The field names of each endpoint's JSON response, kept: endpoints are constants and the schemas are costly to walk. */
+const responseFields = new WeakMap<EndpointDefinition, Set<string>>();
+
 /** Whether an endpoint's JSON response has a field named like a secret. */
 export function mayReturnSecrets(endpoint: EndpointDefinition, fields: Set<string>): boolean {
   if (endpoint.response.type !== "json" || fields.size === 0) return false;
-  const schema = z.toJSONSchema(endpoint.response.schema, { io: "output", unrepresentable: "any" });
-  return [...propertyNames(schema)].some((name) => fields.has(name));
+  let names = responseFields.get(endpoint);
+  if (!names) {
+    const schema = z.toJSONSchema(endpoint.response.schema, {
+      io: "output",
+      unrepresentable: "any",
+    });
+    names = propertyNames(schema);
+    responseFields.set(endpoint, names);
+  }
+  return [...names].some((name) => fields.has(name));
 }
 
 /** A copy of `data` where every secret field that holds a value reads `********`. */
