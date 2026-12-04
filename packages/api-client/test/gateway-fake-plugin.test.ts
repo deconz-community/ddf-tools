@@ -44,7 +44,9 @@ describe("fake plugin: reads", () => {
     expect(await light.json()).toMatchObject({ name: "Ceiling", state: { on: false } });
 
     const scenes = await send(plugin, "GET", api("/groups/1/scenes"));
-    expect(await scenes.json()).toEqual({ "1": { name: "Evening", lights: ["2"] } });
+    expect(await scenes.json()).toEqual({
+      "1": { name: "Evening", lights: ["2"], transitiontime: 10 },
+    });
   });
 
   it("serves the full state on GET /api/<key>", async () => {
