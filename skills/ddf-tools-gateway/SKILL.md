@@ -54,6 +54,15 @@ Always pass `--json`. stdout carries only data; warnings go to stderr.
 
 On failure, stderr holds `{ "error": { kind, code, message, hint } }`. Follow `hint`: it names a concrete next action.
 
+## Watching the gateway
+
+`ddf-tools gateway <module> watch [ids…]` (on `light`, `sensor`, `group`, `alarm-system`) prints a snapshot of the matching resources, then every event the gateway pushes about them. `ddf-tools gateway watch` prints the raw event stream of the whole gateway, with no snapshot. Watching is allowed in read-only mode.
+
+1. Pick the narrowest watch: a module, ids, `--device <mac>` (all resources of one physical device) or `--event added,changed,deleted`. Use `gateway watch` only when you do not know which resource will move.
+2. Always pass `--json` and a bound: `--timeout <duration>` (60s at most) or `--count <n>`. Without one, the command never returns. Add `--merged` to get the full resource after each event instead of the raw diff.
+3. To observe a physical action (a button press, a door opening): start the watch first, then ask the human to act, then read the output. Run the watch in the background if your tools allow it; otherwise tell the human how long the timeout gives them before you start.
+4. Exit code 5 or a snapshot with `"resync": true` means events may have been lost: say so instead of drawing conclusions.
+
 ## Resource names
 
 Commands accept an id, an exact `uniqueid`, an exact name (case-insensitive) or a part of a single name; a device takes its `uniqueid`. Prefer ids and `uniqueid`s from a previous list call. When the CLI exits 2 with `candidates` in the error, show them to the human and let them choose. Destructive commands require an exact match.

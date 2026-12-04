@@ -70,6 +70,7 @@ describe("gateway group", () => {
       "userparameter",
       "capabilities",
       "info",
+      "watch",
       "api",
     ]);
     const commands = (module: string) =>

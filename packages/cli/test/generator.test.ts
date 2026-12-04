@@ -120,6 +120,10 @@ async function run(args: string[], options: { stdin?: string; env?: Record<strin
     },
     discoverSsdp: async () => [],
     sleep: async () => {},
+    WebSocket: undefined,
+    now: () => new Date(),
+    setTimer: () => () => {},
+    onInterrupt: () => () => {},
   });
   const group = createGroupCommand(fakeGroup(calls), context);
   const root = new Command("ddf-tools").enablePositionalOptions().exitOverride();

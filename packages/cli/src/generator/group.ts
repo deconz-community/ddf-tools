@@ -21,6 +21,8 @@ import { rethrowWithHints, usageError, type ErrorHints } from "../core/errors";
 import { writeResult, writeWarning } from "../core/output";
 import { readAll, readStdinSecret, type CliRuntime } from "../core/runtime";
 import { assertBinaryDestination, saveDownload } from "./download";
+import { moduleWatchCommand, type WatchedModule } from "./module-watch";
+import type { WatchMessage } from "./watch";
 import {
   coerce,
   collectParams,
@@ -58,6 +60,8 @@ export interface GroupClient {
     value: string,
     context: { params: Record<string, unknown>; exact: boolean },
   ): Promise<string>;
+  /** The server's events, until the connection closes or `signal` aborts. Needed by `watch`. */
+  events?(options: { signal: AbortSignal }): AsyncIterable<WatchMessage>;
 }
 
 /** What one command run knows when it opens its client. */
@@ -70,6 +74,8 @@ export interface Invocation {
   warn: (message: string) => void;
   /** The saved config, where credentials live. */
   config: ConfigFile;
+  /** The `WebSocket` class events are read with. */
+  WebSocket: CliRuntime["WebSocket"];
 }
 
 /**
@@ -101,6 +107,24 @@ export interface EndpointGroup {
    * gets the group's options.
    */
   commands?: HandWrittenCommand[];
+  /**
+   * Adds `<group> <module> watch [ids…]` to every module whose endpoints carry
+   * `events`, and `command` (`<group> watch`) at the root.
+   */
+  watch?: WatchSupport;
+}
+
+/** How a group's events relate to its modules, for `watch`. */
+export interface WatchSupport {
+  /**
+   * The id of the resource an event concerns in the module whose events are
+   * `r` (a light's id, the group of a `scene-called`), or `undefined`.
+   */
+  subject(event: Record<string, unknown>, r: string): string | undefined;
+  /** The modules whose watch takes `--device <mac>`. */
+  device: string[];
+  /** A hand-written command added at the root of the group, such as `<group> watch`. */
+  command?(context: CliContext, addGroupOptions: (command: Command) => Command): Command;
 }
 
 /** A command written by hand in a generated group, such as `store bundle upload`. */
@@ -135,6 +159,34 @@ function endpointsOf(group: EndpointGroup) {
       .filter((entry): entry is [string, EndpointDefinition] => isEndpoint(entry[1]))
       .map(([key, endpoint]) => ({ module, key, endpoint })),
   );
+}
+
+/**
+ * The modules that get a `watch`: those whose endpoints carry `events`, with
+ * their list (`GET /<events>`) and the resource their ids designate.
+ */
+function watchedModules(group: EndpointGroup): WatchedModule[] {
+  const found = new Map<string, WatchedModule>();
+  for (const { module, endpoint } of endpointsOf(group)) {
+    if (!endpoint.events || found.has(module)) continue;
+    const events = endpoint.events;
+    const members = endpointsOf(group).filter((entry) => entry.module === module);
+    const list = members.find(
+      (entry) => entry.endpoint.method === "GET" && entry.endpoint.path === `/${events}`,
+    )?.endpoint;
+    const resource = members
+      .flatMap((entry) => Object.values(entry.endpoint.params))
+      .find((param) => param.in === "path" && param.resource)?.resource;
+    if (!list || !resource) continue;
+    found.set(module, {
+      module,
+      events,
+      resource,
+      list,
+      device: group.watch?.device.includes(module) ?? false,
+    });
+  }
+  return [...found.values()];
 }
 
 /** Options every command of the group accepts: the group's own, output and read-only. */
@@ -244,6 +296,7 @@ export function invocation(command: Command, context: CliContext): Invocation {
     fetch: runtime.fetch,
     warn: (message) => writeWarning(runtime, message),
     config: context.config,
+    WebSocket: runtime.WebSocket,
   };
 }
 
@@ -623,6 +676,16 @@ export function createGroupCommand(group: EndpointGroup, context: CliContext): C
     throw new Error(`${group.name} ${path}: a hand-written command must replace an endpoint.`);
   }
   if (modules.has("api")) throw new Error(`${group.name}: a module cannot be named "api".`);
+  const withGroupOptions = (command: Command) => addGroupOptions(command, group);
+  if (group.watch) {
+    for (const watched of watchedModules(group)) {
+      const parent = modules.get(watched.module);
+      if (!parent) continue;
+      parent.addCommand(moduleWatchCommand(group, context, watched, withGroupOptions));
+    }
+    const command = group.watch.command?.(context, withGroupOptions);
+    if (command) root.addCommand(command);
+  }
   root.addCommand(apiCommand(group, context, secrets));
   return root;
 }
