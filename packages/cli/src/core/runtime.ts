@@ -1,5 +1,6 @@
 import os from "node:os";
 import process from "node:process";
+import type { SsdpGateway } from "@deconz-community/api-client/gateway/node";
 import { usageError } from "./errors";
 import { terminalPrompt } from "./prompt";
 
@@ -32,6 +33,10 @@ export interface CliRuntime {
   cwd: string;
   /** Only called when stdin and stderr are terminals. */
   prompt: Prompt;
+  /** Searches the local network for deCONZ gateways by SSDP, for `duration` milliseconds. */
+  discoverSsdp: (options: { duration: number }) => Promise<SsdpGateway[]>;
+  /** Waits `ms` milliseconds, between two attempts to get a gateway API key. */
+  sleep: (ms: number) => Promise<void>;
 }
 
 export function processRuntime(): CliRuntime {
@@ -51,6 +56,10 @@ export function processRuntime(): CliRuntime {
     hostname: os.hostname(),
     cwd: process.cwd(),
     prompt: terminalPrompt,
+    // Loaded on demand: only `auth login` without a URL searches.
+    discoverSsdp: async (options) =>
+      (await import("@deconz-community/api-client/gateway/node")).discoverSsdp(options),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
 }
 

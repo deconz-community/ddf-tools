@@ -148,6 +148,10 @@ export interface CliRunOptions {
   answers?: string[];
   /** The working directory. Defaults to the config directory. */
   cwd?: string;
+  /** What an SSDP search finds. Defaults to nothing. */
+  ssdp?: Array<{ bridgeId: string; url: string; location: string }>;
+  /** Called on each wait, after it is recorded (to unlock a gateway meanwhile…). */
+  onSleep?: (ms: number, count: number) => void;
 }
 
 /**
@@ -167,6 +171,9 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
       : { stdin: !!options.tty, stdout: !!options.tty, stderr: !!options.tty };
   const answers = [...(options.answers ?? [])];
   const prompts: Array<{ message: string; secret: boolean }> = [];
+  /** The durations of the SSDP searches and of the waits, in order. */
+  const ssdpSearches: number[] = [];
+  const sleeps: number[] = [];
   const code = await run(["node", "ddf-tools", ...args], {
     fetch:
       options.fetch ??
@@ -190,6 +197,14 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
       if (answer === undefined) throw new Error(`Unexpected prompt: ${message}`);
       return answer;
     },
+    discoverSsdp: async ({ duration }) => {
+      ssdpSearches.push(duration);
+      return options.ssdp ?? [];
+    },
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      options.onSleep?.(ms, sleeps.length);
+    },
   });
   const stdout = Buffer.concat(stdoutChunks).toString("utf8");
   return {
@@ -199,6 +214,8 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
     stdoutBytes: Buffer.concat(stdoutChunks),
     stderr,
     prompts,
+    ssdpSearches,
+    sleeps,
     configDir,
     /** stdout parsed as JSON. */
     json: () => JSON.parse(stdout) as unknown,

@@ -439,13 +439,14 @@ describe("auth list|status|switch|logout|token --store", () => {
     }
   });
 
-  it("asks for --store until gateway profiles exist", async () => {
-    const { cli } = await setup();
+  it("acts on gateway profiles, not store accounts, without --store", async () => {
+    const { cli, importToken } = await setup();
+    await importToken();
 
     const result = await cli(["auth", "list", "--json"]);
 
-    expect(result.code).toBe(2);
-    expect(result.error().error.hint).toContain("--store");
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.json()).toEqual({ gateway: [] });
   });
 });
 
