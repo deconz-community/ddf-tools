@@ -37,6 +37,7 @@ export * as config from "./endpoints/config.js";
 export * as light from "./endpoints/light.js";
 export * as sensor from "./endpoints/sensor.js";
 export * as group from "./endpoints/group.js";
+export * as scene from "./endpoints/scene.js";
 export * as rule from "./endpoints/rule.js";
 export * as schedule from "./endpoints/schedule.js";
 export * as resourcelink from "./endpoints/resourcelink.js";

@@ -31,6 +31,7 @@ const modules = {
   light: gateway.light,
   sensor: gateway.sensor,
   group: gateway.group,
+  scene: gateway.scene,
   rule: gateway.rule,
   schedule: gateway.schedule,
   resourcelink: gateway.resourcelink,

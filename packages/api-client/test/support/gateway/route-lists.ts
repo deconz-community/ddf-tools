@@ -39,17 +39,6 @@ export const EXCLUDED_ROUTES: Record<string, string> = {
  * the end of #183; it is kept apart from the exclusions on purpose.
  */
 export const PENDING_ROUTES: Record<string, "#181" | "#182" | "#183"> = {
-  // #181: scenes, and the light memberships.
-  "POST /api/*/groups/*/scenes": "#181",
-  "GET /api/*/groups/*/scenes": "#181",
-  "GET /api/*/groups/*/scenes/*": "#181",
-  "PUT /api/*/groups/*/scenes/*": "#181",
-  "PUT /api/*/groups/*/scenes/*/store": "#181",
-  "PUT /api/*/groups/*/scenes/*/recall": "#181",
-  "PUT /api/*/groups/*/scenes/*/lights/*/*": "#181",
-  "DELETE /api/*/groups/*/scenes/*": "#181",
-  "DELETE /api/*/lights/*/scenes": "#181",
-  "DELETE /api/*/lights/*/groups": "#181",
   // #183: devices, DDF, alarm systems, touchlink, user parameters, capabilities, info, file upload.
   "GET /api/*/devices": "#183",
   "GET /api/*/devices/*": "#183",

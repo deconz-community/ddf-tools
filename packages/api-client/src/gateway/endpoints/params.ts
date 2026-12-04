@@ -20,12 +20,15 @@ export const optional = <S extends z.ZodType>(
     ...(sample === undefined ? {} : { sample }),
   }) as const;
 
-/** For writes whose fields are all optional: refuse an empty change. */
-export const atLeastOneField = {
+/** For writes whose fields are all optional: refuse an empty change, path parameters aside. */
+export const atLeastOneFieldBesides = (...pathParams: string[]) => ({
   check: (params: Record<string, unknown>) =>
-    Object.entries(params).some(([key, value]) => key !== "id" && value !== undefined),
+    Object.entries(params).some(([key, value]) => !pathParams.includes(key) && value !== undefined),
   message: "give at least one field to change.",
-};
+});
+
+/** `atLeastOneFieldBesides` the resource `id`. */
+export const atLeastOneField = atLeastOneFieldBesides("id");
 
 /** A resource id in the path, resolvable by name. */
 export const resourceId = <R extends string>(resource: R, description: string) =>

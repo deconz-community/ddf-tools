@@ -110,6 +110,8 @@ export interface FakePlugin {
   mode: ApiMode;
   /** The current value at a path after `/api/<key>`, as stored (fixture's API version). */
   get(path: string): unknown;
+  /** Stores a value at a path after `/api/<key>`, or removes it with `undefined`. */
+  set(path: string, value: unknown): void;
   /** Pushes a message to every open socket; objects are serialized to JSON. */
   emit(message: unknown): void;
   /** Pushes the fixture's recorded events, in order. */
@@ -492,6 +494,10 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
       mode = value;
     },
     get,
+    set(path, value) {
+      if (value === undefined) delete resources[path];
+      else resources[path] = value;
+    },
     emit,
     replayEvents() {
       for (const { message } of fixture.events) emit(message);

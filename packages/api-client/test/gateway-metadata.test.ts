@@ -7,6 +7,7 @@ const modules = {
   light: gateway.light,
   sensor: gateway.sensor,
   group: gateway.group,
+  scene: gateway.scene,
   rule: gateway.rule,
   schedule: gateway.schedule,
   resourcelink: gateway.resourcelink,
@@ -47,6 +48,9 @@ describe("gateway endpoint metadata", () => {
       "light.delete",
       "sensor.delete",
       "group.delete",
+      "scene.delete",
+      "light.removeFromScenes",
+      "light.removeFromGroups",
       "rule.delete",
       "schedule.delete",
       "resourcelink.delete",
@@ -79,8 +83,32 @@ describe("gateway endpoint metadata", () => {
     }
   });
 
+  it("does not mark recalling or storing a scene as destructive", () => {
+    expect(gateway.scene.recall.destructive).toBe(false);
+    expect(gateway.scene.store.destructive).toBe(false);
+  });
+
+  it("names the group, the scene and the light behind each scene path parameter", () => {
+    const expected = { gid: "group", sid: "scene", lid: "light" } as const;
+    for (const { module, name, endpoint } of endpoints) {
+      if (module !== "scene") continue;
+      const inPath = [...endpoint.path.matchAll(/:(\w+)/g)].map((match) => match[1]!);
+      expect(inPath.slice(0, 2), name).toEqual(["gid", "sid"].slice(0, inPath.length));
+      for (const param of inPath) {
+        const resource = expected[param as keyof typeof expected];
+        expect(endpoint.params[param]?.resource, `${name}:${param}`).toBe(resource);
+        expect(endpoint.params[param]?.knownParam, `${name}:${param}`).toBe(`${resource}/id`);
+      }
+    }
+  });
+
   it("gives the resource lists their table columns", () => {
-    for (const endpoint of [gateway.light.list, gateway.sensor.list, gateway.group.list]) {
+    for (const endpoint of [
+      gateway.light.list,
+      gateway.sensor.list,
+      gateway.group.list,
+      gateway.scene.list,
+    ]) {
       expect(endpoint.display?.columns[0]).toBe("id");
       expect(endpoint.display?.columns).toContain("name");
     }
@@ -91,6 +119,7 @@ describe("gateway endpoint metadata", () => {
       ["light", "lights"],
       ["sensor", "sensors"],
       ["group", "groups"],
+      ["scene", "scenes"],
     ] as const) {
       const tagged = endpoints.filter((entry) => entry.module === module);
       expect(tagged.every(({ endpoint }) => endpoint.events === r)).toBe(true);
