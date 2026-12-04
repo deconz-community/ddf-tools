@@ -16,7 +16,7 @@ await gw.request(light.setState, { id: "2", on: true }); // { on: true }
 for await (const message of gw.events()) if (message.valid) console.log(message.event);
 ```
 
-- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `scene`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
+- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `scene`, `rule`, `schedule`, `resourcelink`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
 - Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
 - Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
 - A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
