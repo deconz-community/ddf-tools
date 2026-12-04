@@ -16,7 +16,7 @@ await gw.request(light.setState, { id: "2", on: true }); // { on: true }
 for await (const message of gw.events()) if (message.valid) console.log(message.event);
 ```
 
-- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `scene`, `device`, `ddf`, `alarmSystem`, `touchlink`, `userparameter`, `capabilities`, `info`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
+- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `scene`, `rule`, `schedule`, `resourcelink`, `device`, `ddf`, `alarmSystem`, `touchlink`, `userparameter`, `capabilities`, `info`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
 - Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
 - Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
 - A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
@@ -28,7 +28,7 @@ for await (const message of gw.events()) if (message.valid) console.log(message.
 
 ## Gateway tests
 
-- `test/gateway-conformance.test.ts` parses the dispatch conditions of the `lib/deconz-rest-plugin` submodule and fails when an endpoint has no matching route, or when a route is neither covered nor listed in `test/support/gateway/route-lists.ts` (documented exclusions, and the temporary list of routes later tickets cover).
+- `test/gateway-conformance.test.ts` parses the dispatch conditions of the `lib/deconz-rest-plugin` submodule and fails when an endpoint has no matching route, or when a route is neither covered nor listed in `test/support/gateway/route-lists.ts`, the documented exclusions.
 - `test/gateway-smoke.test.ts` reads a real gateway when `DDF_TEST_GATEWAY_URL` and `DDF_TEST_GATEWAY_API_KEY` are set, and checks every body against the endpoint schemas. It only sends `GET` requests and is skipped otherwise.
 
 ## Recording gateway fixtures

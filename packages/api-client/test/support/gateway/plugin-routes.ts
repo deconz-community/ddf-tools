@@ -350,8 +350,8 @@ export interface CheckedEndpoint {
 }
 
 export interface ConformanceLists {
+  /** Routes left out on purpose, each with its reason. */
   excluded: Record<string, string>;
-  pending: Record<string, string>;
 }
 
 /**
@@ -385,23 +385,18 @@ export function checkConformance(
   for (const route of dispatch.routes) for (const key of routeKeys(route)) keys.set(key, route);
 
   for (const [key, route] of keys) {
-    const listed = key in lists.excluded || key in lists.pending;
+    const listed = key in lists.excluded;
     if (!covered.has(key) && !listed) {
       problems.push(
         `${key} (${route.file} · ${route.functions.join(", ")}) is neither covered by an endpoint nor listed.`,
       );
     }
     if (covered.has(key) && listed) {
-      problems.push(
-        `${key} is covered by ${covered.get(key)} but still listed as excluded or pending.`,
-      );
+      problems.push(`${key} is covered by ${covered.get(key)} but still listed as excluded.`);
     }
   }
-  for (const key of [...Object.keys(lists.excluded), ...Object.keys(lists.pending)]) {
+  for (const key of Object.keys(lists.excluded)) {
     if (!keys.has(key)) problems.push(`${key} is listed but is not a plugin route.`);
-    if (key in lists.excluded && key in lists.pending) {
-      problems.push(`${key} is both excluded and pending.`);
-    }
   }
   return problems;
 }

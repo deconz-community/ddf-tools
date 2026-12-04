@@ -46,6 +46,9 @@ export * as capabilities from "./endpoints/capabilities.js";
 export * as info from "./endpoints/info.js";
 export { uploadBundles, type GatewayBundleFile, type GatewayBundleUploadResult } from "./upload.js";
 export * as scene from "./endpoints/scene.js";
+export * as rule from "./endpoints/rule.js";
+export * as schedule from "./endpoints/schedule.js";
+export * as resourcelink from "./endpoints/resourcelink.js";
 export {
   alarmSystemEventSchema,
   gatewayEventSchema,
@@ -74,6 +77,13 @@ export {
   deviceSchema,
   groupSchema,
   lightSchema,
+  resourcelinkSchema,
+  ruleActionSchema,
+  ruleConditionSchema,
+  ruleSchema,
+  scheduleCommandSchema,
+  scheduleSchema,
+  scheduleTimeSchema,
   sensorSchema,
   touchlinkScanSchema,
 } from "./schemas.js";

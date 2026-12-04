@@ -315,9 +315,52 @@ export function minimalFixture(): GatewayFixture {
         { on: false, bri: 128, t: "2026-01-01T01:00:00" },
       ],
       "/sensors/2/data": [{ presence: true, t: "2026-01-01T00:00:00" }],
-      "/rules": {},
-      "/schedules": {},
-      "/resourcelinks": {},
+      "/rules": {
+        "1": {
+          name: "Motion on",
+          owner: "0000000001",
+          created: "2026-01-01T00:00:00",
+          lasttriggered: "none",
+          timestriggered: 0,
+          status: "enabled",
+          periodic: 0,
+          etag: "44444444444444444444444444444444",
+          conditions: [
+            { address: "/sensors/2/state/presence", operator: "eq", value: "true" },
+            { address: "/sensors/2/state/presence", operator: "dx" },
+          ],
+          actions: [{ address: "/groups/1/action", method: "PUT", body: { on: true } }],
+        },
+      },
+      "/schedules": {
+        "1": {
+          name: "Wake up",
+          description: "Lights on every weekday",
+          command: {
+            address: "/api/0000000001/groups/1/action",
+            method: "PUT",
+            body: { on: true },
+          },
+          time: "W124/T06:30:00",
+          localtime: "W124/T07:30:00",
+          created: "2026-01-01T00:00:00",
+          status: "enabled",
+          activation: "start",
+          autodelete: false,
+          etag: "55555555555555555555555555555555",
+        },
+      },
+      "/resourcelinks": {
+        "1": {
+          name: "Living room switch",
+          description: "",
+          type: "Link",
+          classid: 10010,
+          owner: "0000000001",
+          recycle: false,
+          links: ["/rules/1", "/sensors/2"],
+        },
+      },
     },
     events: [
       {
