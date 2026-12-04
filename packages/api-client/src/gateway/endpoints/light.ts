@@ -215,4 +215,28 @@ export const data = defineEndpoint({
   response: { type: "json", schema: historySchema },
 });
 
+// rest_lights.cpp · removeAllScenes
+export const removeFromScenes = defineEndpoint({
+  method: "DELETE",
+  path: "/lights/:id/scenes",
+  category,
+  events,
+  destructive: true,
+  description: "Remove a light from every scene of its groups; it stays in the groups.",
+  params: { id: lightId },
+  response: { type: "json", schema: z.object({ id: z.string() }) },
+});
+
+// rest_lights.cpp · removeAllGroups
+export const removeFromGroups = defineEndpoint({
+  method: "DELETE",
+  path: "/lights/:id/groups",
+  category,
+  events,
+  destructive: true,
+  description: "Remove a light from every group, and from their scenes.",
+  params: { id: lightId },
+  response: { type: "json", schema: z.object({ id: z.string() }) },
+});
+
 export { remove as delete };
