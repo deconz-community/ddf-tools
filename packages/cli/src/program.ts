@@ -18,6 +18,7 @@ import { ExitCode, toFailure } from "./core/errors";
 import { writeFailure } from "./core/output";
 import { removedCommand, UPLOAD_REMOVED } from "./core/removed";
 import { processRuntime, type CliRuntime } from "./core/runtime";
+import { gatewayGroup } from "./gateway/group";
 import { createGroupCommand } from "./generator/group";
 import { settingsCommand } from "./settings";
 import { storeGroup } from "./store/group";
@@ -50,6 +51,7 @@ export function createProgram(context: CliContext): Command {
   root.addCommand(authCommand(context, [gatewayAuthTarget, storeAuthTarget]));
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));
+  root.addCommand(createGroupCommand(gatewayGroup, context));
   return root;
 }
 

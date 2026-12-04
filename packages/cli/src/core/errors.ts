@@ -46,6 +46,8 @@ export interface Failure {
   message: string;
   /** A concrete next action, or `null`. */
   hint: string | null;
+  /** What an ambiguous name could designate, so the caller can pick one. */
+  candidates?: Array<{ id: string; name: string }>;
 }
 
 /** A failure raised by the CLI itself, with its exit code and hint. */
@@ -55,6 +57,7 @@ export class CliError extends Error {
   readonly kind: FailureKind;
   readonly code: string | null;
   readonly hint: string | null;
+  readonly candidates: Failure["candidates"];
 
   constructor(init: {
     exitCode: ExitCodeValue;
@@ -62,12 +65,14 @@ export class CliError extends Error {
     code?: string;
     message: string;
     hint?: string;
+    candidates?: Failure["candidates"];
   }) {
     super(init.message);
     this.exitCode = init.exitCode;
     this.kind = init.kind;
     this.code = init.code ?? null;
     this.hint = init.hint ?? null;
+    if (init.candidates) this.candidates = init.candidates;
   }
 }
 
@@ -82,7 +87,14 @@ export interface ErrorHints {
   network?: string;
 }
 
-const AUTH_CODES = new Set(["unauthenticated", "invalid_api_token", "token_revoked"]);
+// `unauthorized_user` and `resource_not_available`: a gateway's codes, also sent with a 200 status in hue mode.
+const AUTH_CODES = new Set([
+  "unauthenticated",
+  "invalid_api_token",
+  "token_revoked",
+  "unauthorized_user",
+]);
+const NOT_FOUND_CODES = new Set(["resource_not_available"]);
 const VALIDATION_CODES = new Set(["validation_error", "invalid_request", "invalid_params"]);
 
 function fromApiError(error: ApiError, hints: ErrorHints): Failure {
@@ -94,6 +106,13 @@ function fromApiError(error: ApiError, hints: ErrorHints): Failure {
       hint: hints.network ?? "Check the URL and your network connection, then retry.",
     };
   }
+  if (error.partial !== undefined) {
+    return {
+      ...base,
+      exitCode: ExitCode.partial,
+      hint: `Only part of the change was applied: ${JSON.stringify(error.partial)}. Fix or drop the refused field, then retry.`,
+    };
+  }
   if (error.status === 401 || error.status === 403 || AUTH_CODES.has(error.code ?? "")) {
     return {
       ...base,
@@ -101,7 +120,7 @@ function fromApiError(error: ApiError, hints: ErrorHints): Failure {
       hint: hints.auth ?? "Check your credentials.",
     };
   }
-  if (error.status === 404) {
+  if (error.status === 404 || NOT_FOUND_CODES.has(error.code ?? "")) {
     return { ...base, exitCode: ExitCode.notFound, hint: "Check the id or the path." };
   }
   if (VALIDATION_CODES.has(error.code ?? "")) {
@@ -142,6 +161,7 @@ export function toFailure(error: unknown, hints: ErrorHints = {}): Failure {
       code: error.code,
       message: error.message,
       hint: error.hint,
+      ...(error.candidates ? { candidates: error.candidates } : {}),
     };
   }
   if (error instanceof ApiError) return fromApiError(error, hints);
@@ -163,6 +183,7 @@ export function failureError(failure: Failure): CliError {
     code: failure.code ?? undefined,
     message: failure.message,
     hint: failure.hint ?? undefined,
+    candidates: failure.candidates,
   });
 }
 

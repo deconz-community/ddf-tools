@@ -98,6 +98,12 @@ describe("--help --json", () => {
     await expect(result.stdout).toMatchFileSnapshot("__snapshots__/store-help.json");
   });
 
+  it("keeps the gateway catalogue stable (update the snapshot on purpose only)", async () => {
+    const result = await runCli(["gateway", "--help", "--json"]);
+
+    await expect(result.stdout).toMatchFileSnapshot("__snapshots__/gateway-help.json");
+  });
+
   it("keeps the bundle and bulk catalogues stable (update the snapshots on purpose only)", async () => {
     const bundle = await runCli(["bundle", "--help", "--json"]);
     const bulk = await runCli(["bulk", "uuid", "--help", "--json"]);

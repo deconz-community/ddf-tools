@@ -7,8 +7,8 @@ export interface CommandAnnotation {
   endpoint?: { method: string; path: string };
   /** Extra details per positional argument, by name. */
   arguments?: Record<string, { resource?: string }>;
-  /** The JSON Schema `--body` accepts. */
-  body?: unknown;
+  /** The JSON Schema `--body` accepts, computed when the catalogue is printed. */
+  body?: () => unknown;
 }
 
 export type OptionType = "string" | "number" | "boolean" | "json";
@@ -95,6 +95,6 @@ export function describeCommand(command: Command): Record<string, unknown> {
       ...annotation?.arguments?.[argument.name()],
     })),
     options: visibleOptions,
-    body: annotation?.body ?? null,
+    body: annotation?.body?.() ?? null,
   };
 }

@@ -28,8 +28,15 @@ export interface ParameterPlan {
   /** Path parameters, as positionals in path order. */
   positionals: Array<{ param: string; definition: ParamDefinition }>;
   flags: FlagPlan[];
-  /** The JSON Schema of `--body`, when the endpoint takes a JSON body. */
-  body: Record<string, unknown> | undefined;
+  /** Whether the endpoint takes a JSON body, given by `--body`. */
+  takesBody: boolean;
+  /** The JSON Schema of `--body`, computed on demand (only the catalogue needs it). */
+  bodySchema(): Record<string, unknown> | undefined;
+  /**
+   * The parameter that is the whole JSON body (`in: "json"`, a list…): `--body`
+   * gives its value, which is not an object of fields.
+   */
+  whole?: string;
 }
 
 export function kebabCase(name: string): string {
@@ -114,8 +121,9 @@ export function planParameters(endpoint: EndpointDefinition): ParameterPlan {
 
   const flags: FlagPlan[] = [];
   const bodyShape: Record<string, z.ZodType> = {};
+  const whole = entries.find(([, definition]) => definition.in === "json");
   for (const [param, definition] of entries) {
-    if (definition.in === "path") continue;
+    if (definition.in === "path" || definition.in === "json") continue;
     if (definition.in === "form") {
       throw new Error(
         `${endpoint.method} ${endpoint.path}: form parameter "${param}" needs a hand-written command.`,
@@ -124,7 +132,9 @@ export function planParameters(endpoint: EndpointDefinition): ParameterPlan {
     if (definition.in === "body") bodyShape[param] = definition.schema;
     const shape = scalarShape(definition.schema);
     const item = shape ? undefined : arrayItemShape(definition.schema);
-    if (shape || (item && definition.in === "query")) {
+    // Two parameters with the same flag (`UTC` and `utc`): the first one keeps it, the other is given by `--body`.
+    const taken = flags.some((flag) => flag.flag === kebabCase(param));
+    if ((shape || (item && definition.in === "query")) && !taken) {
       flags.push({
         param,
         flag: kebabCase(param),
@@ -140,14 +150,24 @@ export function planParameters(endpoint: EndpointDefinition): ParameterPlan {
     }
   }
 
-  const body =
-    Object.keys(bodyShape).length > 0
-      ? (z.toJSONSchema(z.strictObject(bodyShape), {
-          io: "input",
-          unrepresentable: "any",
-        }) as Record<string, unknown>)
-      : undefined;
-  return { positionals, flags, body };
+  const toJSONSchema = (schema: z.ZodType) =>
+    z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+  if (whole) {
+    return {
+      positionals,
+      flags,
+      takesBody: true,
+      bodySchema: () => toJSONSchema(whole[1].schema),
+      whole: whole[0],
+    };
+  }
+  const takesBody = Object.keys(bodyShape).length > 0;
+  return {
+    positionals,
+    flags,
+    takesBody,
+    bodySchema: () => (takesBody ? toJSONSchema(z.strictObject(bodyShape)) : undefined),
+  };
 }
 
 /** Turns a command-line string into the value a scalar parameter expects. */
@@ -175,10 +195,15 @@ export function collectParams(
     positionals: string[];
     /** Flag values by parameter name, already typed. */
     flags: Record<string, unknown>;
-    body?: Record<string, unknown>;
+    /** What `--body` gave: an object of fields, or the whole body's value when `plan.whole` is set. */
+    body?: unknown;
   },
 ): Record<string, unknown> {
-  const params: Record<string, unknown> = { ...input.body };
+  const params: Record<string, unknown> = plan.whole
+    ? input.body === undefined
+      ? {}
+      : { [plan.whole]: input.body }
+    : { ...(input.body as Record<string, unknown> | undefined) };
   plan.positionals.forEach(({ param }, index) => {
     if (input.positionals[index] !== undefined) params[param] = input.positionals[index];
   });
@@ -188,14 +213,23 @@ export function collectParams(
   return params;
 }
 
+type BodyReader = { file(path: string): Promise<string>; stdin(): Promise<string> };
+
 /**
  * Parses `--body`: inline JSON, `@<file>` or `-` for stdin. The body must be a
- * JSON object.
+ * JSON object, unless `any` accepts any JSON value (a whole body that is a list…).
  */
+export async function parseBody(value: string, read: BodyReader): Promise<Record<string, unknown>>;
 export async function parseBody(
   value: string,
-  read: { file(path: string): Promise<string>; stdin(): Promise<string> },
-): Promise<Record<string, unknown>> {
+  read: BodyReader,
+  options: { any: true },
+): Promise<unknown>;
+export async function parseBody(
+  value: string,
+  read: BodyReader,
+  options: { any?: boolean } = {},
+): Promise<unknown> {
   let text: string;
   let source: string;
   if (value === "-") {
@@ -226,6 +260,7 @@ export async function parseBody(
       "invalid_body",
     );
   }
+  if (options.any) return data;
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     throw usageError(
       `The body from ${source} must be a JSON object.`,
