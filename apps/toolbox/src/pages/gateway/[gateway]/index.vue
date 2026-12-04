@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { sensor } from "@deconz-community/api-client/gateway";
+import { toastError } from "~/lib/handleError";
+
 const props = defineProps<{
   gateway: string;
 }>();
@@ -13,7 +16,11 @@ const drawer = ref(false);
 onMounted(() => setTimeout(() => (drawer.value = true), 0));
 
 async function openGateway() {
-  await gateway.fetch("findSensor", {});
+  try {
+    await gateway.request(sensor.search);
+  } catch (error) {
+    return toastError(error);
+  }
   getResult();
   gateway.send({ type: "REFRESH_CONFIG" });
 }
@@ -21,13 +28,11 @@ async function openGateway() {
 const findResult = ref();
 
 async function getResult() {
-  const results = await gateway.fetch("getSensorFindResult", {});
-
-  results.forEach((result) => {
-    if (!result.isOk()) return;
-
-    findResult.value = result.value;
-  });
+  try {
+    findResult.value = await gateway.request(sensor.getNew);
+  } catch (error) {
+    console.error(error);
+  }
 }
 </script>
 

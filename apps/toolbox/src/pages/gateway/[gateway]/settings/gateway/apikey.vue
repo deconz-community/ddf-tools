@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { config } from "@deconz-community/api-client/gateway";
 import { produce } from "immer";
+import { toastError } from "~/lib/handleError";
 import { objectEntries } from "ts-extras";
 
 const props = defineProps<{
@@ -11,23 +13,24 @@ const gateway = useGateway(toRef(props, "gateway"));
 const search = ref("");
 
 const keys = computed(() => {
-  if (!gateway.config || !("whitelist" in gateway.config)) return [];
+  if (!gateway.config?.whitelist) return [];
   return objectEntries(gateway.config.whitelist).map(([key, value]) => ({
     key,
     name: value.name,
-    created: value["create date"],
-    lastUsed: value["last use date"],
+    created: new Date(value["create date"]),
+    lastUsed: new Date(value["last use date"]),
   }));
 });
 
 async function deleteKey(key: string) {
   if (!gateway.state?.matches("online")) return;
 
-  const results = await gateway.fetch("deleteAPIKey", { oldApiKey: key });
-  results.forEach((result) => {
-    if (result.isErr()) toast.error(result.error.message);
-    else toast.success("API Key deleted");
-  });
+  try {
+    await gateway.request(config.deleteApiKey, { key });
+    toast.success("API Key deleted");
+  } catch (error) {
+    toastError(error);
+  }
 
   if (gateway.credentials && gateway.credentials?.apiKey === key) {
     gateway.send({

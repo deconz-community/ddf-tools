@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ExtractParamsForAlias } from "@deconz-community/rest-client";
-import { findGateway } from "@deconz-community/rest-client";
-import hmacSHA256 from "crypto-js/hmac-sha256";
+import { ApiError, createApiKey, findGateway } from "@deconz-community/api-client/gateway";
+import { toastError } from "~/lib/handleError";
+import type { GatewayCredentials } from "~/machines/app";
 
 const props = defineProps<{
   gateway: string;
@@ -17,7 +17,7 @@ const installCode = ref<string>(import.meta.env.VITE_GATEWAY_INSTALL_CODE ?? "")
 const gatewayPassword = ref<string>(import.meta.env.VITE_GATEWAY_PASSWORD ?? "");
 const formPanel = ref("password");
 
-const { cloned: credentials, sync: resetCredentials } = useCloned(
+const { cloned: credentials, sync: resetCredentials } = useCloned<GatewayCredentials>(
   computed(
     () =>
       gateway.credentials ?? {
@@ -36,66 +36,50 @@ const { cloned: credentials, sync: resetCredentials } = useCloned(
 async function fetchKey(method: "link_button" | "install_code" | "password") {
   if (!credentials.value) throw new Error("No credentials");
 
-  const result = await findGateway(
-    credentials.value.URIs.api,
-    credentials.value.apiKey,
-    credentials.value.id,
-  );
+  // The key is checked later; only the address and the bridge ID matter here.
+  const result = await findGateway({
+    uris: credentials.value.URIs.api,
+    bridgeId: credentials.value.id,
+  });
 
-  if (result.isErr()) {
-    console.error(result.error);
-    return result;
+  if (result.code === "unreachable") return toast.error("The gateway is unreachable");
+  if (result.code === "bridge_id_mismatch") {
+    return toast.error("Another gateway answers at this address", {
+      description: `Expected bridge ID ${result.expected}, found ${result.gateway.bridgeId}.`,
+    });
   }
 
-  const gateway = result.unwrap().gateway;
-
-  const params: ExtractParamsForAlias<"createAPIKey"> = {
-    body: {
-      devicetype: "@deconz-community/toolbox",
-    },
+  const options: Parameters<typeof createApiKey>[1] = {
+    devicetype: "@deconz-community/toolbox",
   };
 
   switch (method) {
     case "link_button":
       break;
-    case "install_code": {
+    case "install_code":
       if (!installCode.value || installCode.value.length === 0)
         return toast.error("No install code provided");
-
-      const challenge = (await gateway.request("createChallenge", {})).shift();
-
-      if (challenge === undefined || challenge.isErr() || challenge.value.challenge === undefined) {
-        toast.error("Failed to create challenge");
-        console.error(challenge);
-        return;
-      }
-
-      params.body["hmac-sha256"] = hmacSHA256(
-        challenge.value.challenge,
-        installCode.value.toLowerCase(),
-      ).toString();
-
+      options.installCode = installCode.value;
       break;
-    }
-
-    case "password": {
+    case "password":
       if (!gatewayPassword.value || gatewayPassword.value.length === 0)
         return toast.error("No gateway password provided");
-      params.gatewayPassword = gatewayPassword.value;
+      options.password = gatewayPassword.value;
       break;
+  }
+
+  try {
+    credentials.value.apiKey = await createApiKey(result.gateway.client, options);
+    toast.success("API key created", { description: "Save the settings to use it." });
+  } catch (error) {
+    console.error(error);
+    if (error instanceof ApiError && error.code === "link_button_not_pressed") {
+      return toast.error("The gateway is locked", {
+        description: 'Press "Authenticate app" in Phoscon, then try again.',
+      });
     }
+    toastError(error);
   }
-
-  console.log(params);
-  const apiKey = (await gateway.request("createAPIKey", params)).shift();
-
-  if (apiKey === undefined || apiKey.isErr()) {
-    toast.error("Failed to create API Key");
-    console.error(apiKey);
-    return;
-  }
-
-  credentials.value.apiKey = apiKey.value.username;
 }
 
 function save() {
@@ -114,6 +98,9 @@ onScopeDispose(() => {
 // const isConnecting = computed(() => gateway.state?.matches('connecting'))
 // const isDisabled = computed(() => gateway.state?.matches({ offline: 'disabled' }))
 const isUnreachable = computed(() => gateway.state?.matches({ offline: { error: "unreachable" } }));
+const isBridgeIdMismatch = computed(() =>
+  gateway.state?.matches({ offline: { error: "bridgeIdMismatch" } }),
+);
 const isInvalidApiKey = computed(() =>
   gateway.state?.matches({ offline: { error: "invalidApiKey" } }),
 );
@@ -122,7 +109,12 @@ const isOnline = computed(() => gateway.state?.matches("online"));
 const steps = computed(() => [
   {
     title: "Gateway Address",
-    error: isUnreachable.value,
+    error: isUnreachable.value || isBridgeIdMismatch.value,
+    subtitle: isBridgeIdMismatch.value
+      ? "Another gateway answers at this address."
+      : isUnreachable.value
+        ? "The gateway is unreachable."
+        : undefined,
     complete: isOnline.value || isInvalidApiKey.value,
     color: isOnline.value || isInvalidApiKey.value ? "success" : "error",
   },

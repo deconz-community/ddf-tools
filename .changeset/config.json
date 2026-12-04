@@ -7,9 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "@deconz-community/toolbox",
-    "@deconz-community/rest-client",
-    "@deconz-community/ddf-tools-vscode-extension"
-  ]
+  "ignore": ["@deconz-community/toolbox", "@deconz-community/ddf-tools-vscode-extension"]
 }

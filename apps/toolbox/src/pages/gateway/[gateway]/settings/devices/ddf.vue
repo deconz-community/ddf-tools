@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RequestResultForAlias } from "@deconz-community/rest-client";
+import { ddf } from "@deconz-community/api-client/gateway";
 import { unzip } from "fflate";
 
 const props = defineProps<{
@@ -70,28 +70,32 @@ async function upload() {
     }),
   );
 
-  const results: RequestResultForAlias<"uploadDDFBundle"> = [];
+  const errors: unknown[] = [];
+  let successes = 0;
 
-  // Upload DDF bundles
+  // Upload DDF bundles; the gateway machine reads the bundle list again after each one.
   uploadCount.value = ddfToUpload.length;
   for (const [index, file] of ddfToUpload.entries()) {
     uploadProgress.value = index;
-    results.push(...(await gateway.fetch("uploadDDFBundle", { body: file })));
+    try {
+      await gateway.request(ddf.uploadBundle, { data: file });
+      successes++;
+    } catch (error) {
+      console.error(file.name, error);
+      errors.push(error);
+    }
     await new Promise((resolve) => setTimeout(resolve, 42));
   }
 
   uploadInProgress.value = false;
 
-  const errors = results.filter((result) => result.isErr());
-  const successes = results.filter((result) => result.isOk());
-
   if (errors.length > 0)
-    toast.error(`Failed to ${errors.length} DDF ${errors.length > 1 ? "bundles" : "bundle"}`);
-
-  if (successes.length > 0)
-    toast.success(
-      `Successfully uploaded ${successes.length} DDF ${successes.length > 1 ? "bundles" : "bundle"}`,
+    toast.error(
+      `Failed to upload ${errors.length} DDF ${errors.length > 1 ? "bundles" : "bundle"}`,
     );
+
+  if (successes > 0)
+    toast.success(`Successfully uploaded ${successes} DDF ${successes > 1 ? "bundles" : "bundle"}`);
 
   setTimeout(() => {
     gateway.send({ type: "REFRESH_DEVICES" });
@@ -102,6 +106,7 @@ const bundles = computed(() => {
   return Array.from(gateway.bundles?.entries() || []).map(([hash, bundle]) => ({
     hash,
     ...bundle,
+    last_modified: new Date(bundle.last_modified ?? 0),
   }));
 });
 

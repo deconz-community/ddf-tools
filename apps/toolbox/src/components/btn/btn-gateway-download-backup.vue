@@ -5,15 +5,12 @@ const props = defineProps<{
 
 const gateway = useGateway(toRef(props, "gateway"));
 
-const baseUrl = gateway.select((state) => state.context.gateway?.address);
+const baseUrl = gateway.select((state) => state.context.gateway?.options.baseUrl);
 
-const downloadUrl = computed(() => {
-  if (!baseUrl.value) return;
-
-  return typeof baseUrl.value === "function"
-    ? `${baseUrl.value()}/deCONZ.tar.gz`
-    : `${baseUrl.value}/deCONZ.tar.gz`;
-});
+// The archive `config.export` prepares, served by the gateway's web server.
+const downloadUrl = computed(() =>
+  baseUrl.value ? `${baseUrl.value.replace(/\/$/, "")}/deCONZ.tar.gz` : undefined,
+);
 </script>
 
 <template>

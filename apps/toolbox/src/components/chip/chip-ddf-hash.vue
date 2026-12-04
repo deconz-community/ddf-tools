@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ddf } from "@deconz-community/api-client/gateway";
 import { decode } from "@deconz-community/ddf-bundler";
 import type { Bundle } from "@deconz-community/ddf-bundler";
 
@@ -30,17 +31,14 @@ async function inspect(hash: string) {
       return;
     }
     case "gateway": {
-      const responses = await gateway.fetch("downloadDDFBundleDecoded", {
-        hash,
-      });
-
-      for (const response of responses) {
-        if (response.isOk()) {
-          bundleRef.value = response.value;
-          bundleRef.value.data.name = hash;
-          inspectorIsActive.value = true;
-          return;
-        }
+      try {
+        const bundle = await gateway.request(ddf.getBundle, { hash });
+        bundleRef.value = await decode(bundle);
+        bundleRef.value.data.name = hash;
+        inspectorIsActive.value = true;
+        return;
+      } catch (error) {
+        console.error(error);
       }
     }
   }

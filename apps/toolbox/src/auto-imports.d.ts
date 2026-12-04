@@ -199,7 +199,6 @@ declare global {
   const useFullscreen: typeof import('@vueuse/core').useFullscreen
   const useGamepad: typeof import('@vueuse/core').useGamepad
   const useGateway: typeof import('./composables/useGateway').useGateway
-  const useGatewayScanner: typeof import('./composables/useGatewayScanner').useGatewayScanner
   const useGeolocation: typeof import('@vueuse/core').useGeolocation
   const useGithubAvatar: typeof import('./composables/useGithubAvatar').useGithubAvatar
   const useId: typeof import('vue').useId
@@ -334,9 +333,6 @@ declare global {
   // @ts-ignore
   export type { UseDialogActionParams } from './composables/useDialogAction'
   import('./composables/useDialogAction')
-  // @ts-ignore
-  export type { PhosconDiscoveryEntry } from './composables/useGatewayScanner'
-  import('./composables/useGatewayScanner')
   // @ts-ignore
   export type { PublicUser, BundleSignatureState } from './composables/useStore'
   import('./composables/useStore')
@@ -538,7 +534,6 @@ declare module 'vue' {
     readonly useFullscreen: UnwrapRef<typeof import('@vueuse/core')['useFullscreen']>
     readonly useGamepad: UnwrapRef<typeof import('@vueuse/core')['useGamepad']>
     readonly useGateway: UnwrapRef<typeof import('./composables/useGateway')['useGateway']>
-    readonly useGatewayScanner: UnwrapRef<typeof import('./composables/useGatewayScanner')['useGatewayScanner']>
     readonly useGeolocation: UnwrapRef<typeof import('@vueuse/core')['useGeolocation']>
     readonly useGithubAvatar: UnwrapRef<typeof import('./composables/useGithubAvatar')['useGithubAvatar']>
     readonly useId: UnwrapRef<typeof import('vue')['useId']>

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { EndpointAlias, RequestResultForAlias } from "@deconz-community/rest-client";
 import type { Component } from "vue";
-import { endpoints } from "@deconz-community/rest-client";
+import { ApiError, config } from "@deconz-community/api-client/gateway";
 import { useRouteQuery } from "@vueuse/router";
 import { saveAs } from "file-saver";
 import { z } from "zod";
 import BtnGatewayDownloadBackup from "~/components/btn/btn-gateway-download-backup.vue";
-import CardAuthChallenge from "~/components/card/card-auth-challenge.vue";
+import { explorerEndpoints, findExplorerEndpoint } from "~/lib/gateway-explorer";
 
 const props = defineProps<{
   gateway: string;
@@ -14,160 +13,127 @@ const props = defineProps<{
 
 const fancyUI = ref(true);
 
-const queryAlias = useRouteQuery<string>("alias", "discover");
+const queryEndpoint = useRouteQuery<string>("endpoint", "config.get");
 
-const endpointAlias = computed({
-  get() {
-    const alias = queryAlias.value as keyof typeof endpoints;
-    if (typeof alias !== "string" || !(alias in endpoints)) return undefined;
-
-    return alias;
-  },
-  set(newValue) {
-    queryAlias.value = newValue as string;
-  },
-});
+const selected = computed(() => findExplorerEndpoint(queryEndpoint.value));
 
 // #region API Tree
 
 interface APITree {
-  alias?: string;
+  id?: string;
   title: string;
-  subtitle?: string;
   props?: Record<string, any>;
   children?: APITree[];
 }
 
 const apiTree = computed<APITree[]>(() => {
-  const tree: APITree[] = [];
-  Object.entries(endpoints).forEach(([alias, api]) => {
-    const path = api.path.replace("/api/{:apiKey:}", "");
-    const subtitle = `${api.method.toUpperCase()} ${path}`;
-    const leaf = tree.find((leaf) => leaf.title === api.category);
-    if (leaf) {
-      if (!leaf.children) leaf.children = [];
-      leaf.children.push({
-        alias,
-        title: api.name,
-        props: {
-          subtitle,
-        },
-      });
-    } else {
-      tree.push({
-        title: api.category,
-        children: [
-          {
-            alias,
-            title: api.name,
-            props: {
-              subtitle,
-            },
-          },
-        ],
-      });
+  const tree = new Map<string, APITree>();
+  for (const { id, endpoint } of explorerEndpoints()) {
+    let leaf = tree.get(endpoint.category);
+    if (!leaf) {
+      leaf = { title: endpoint.category, children: [] };
+      tree.set(endpoint.category, leaf);
     }
-  });
-  return tree.sort((a, b) => a.title.localeCompare(b.title));
+    leaf.children!.push({
+      id,
+      title: id,
+      props: { subtitle: `${endpoint.method} ${endpoint.path || "/"}` },
+    });
+  }
+  return [...tree.values()].sort((a, b) => a.title.localeCompare(b.title));
 });
 
 function selectAPI(params: unknown) {
-  const alias = z
+  const id = z
     .array(z.string())
     .length(1)
     .transform((a) => a[0])
     .safeParse(params);
 
-  if (!alias.success) return;
+  if (!id.success || !id.data) return;
 
-  endpointAlias.value = alias.data as any;
+  queryEndpoint.value = id.data;
 }
 
 // #endregion
 
 // #region Gateway
 
-const endpoint = computed(() => {
-  if (!endpointAlias.value) return undefined;
-
-  return endpoints[endpointAlias.value];
-});
+const endpoint = computed(() => selected.value?.endpoint);
 
 const endpointsParams = computed(() => {
   if (endpoint.value === undefined) return [];
 
-  return Object.entries(endpoint.value.parameters).filter(
-    ([name, parameter]) => parameter.knownParam !== "hidden",
+  return Object.entries(endpoint.value.params).filter(
+    ([_name, parameter]) => parameter.knownParam !== "hidden",
   );
 });
 
 const gateway = useGateway(toRef(props, "gateway"));
 
-const hasResponse = ref(false);
 const loading = ref(false);
 const params = ref<Record<string, any>>({});
 
-const rawResponse = ref<any>("");
-const statusCode = ref<number | undefined>(undefined);
-const clientResponse = ref<RequestResultForAlias<EndpointAlias>>([]);
+type Response = { ok: true; value: unknown } | { ok: false; error: unknown };
+const response = ref<Response | undefined>(undefined);
 
-watch(endpointAlias, () => {
-  hasResponse.value = false;
-  loading.value = true;
-  clientResponse.value = [];
-  statusCode.value = undefined;
-  rawResponse.value = undefined;
+watch(selected, () => {
+  loading.value = false;
+  params.value = {};
+  response.value = undefined;
 });
 
+/** What the explorer shows of a failure: every field of the `ApiError`. */
+function describeError(error: unknown) {
+  if (!(error instanceof ApiError)) return { message: String(error) };
+  const { kind, code, status, message, details, partial, method, url } = error;
+  return { kind, code, status, message, method, url, details, partial };
+}
+
 async function send() {
-  if (!endpointAlias.value) return toast.error("No endpoint selected");
+  if (!endpoint.value) return toast.error("No endpoint selected");
 
-  hasResponse.value = false;
   loading.value = true;
-  clientResponse.value = [];
-  statusCode.value = undefined;
-  rawResponse.value = undefined;
+  response.value = undefined;
 
-  const response = await gateway.fetch(endpointAlias.value, toRaw(params.value));
+  // Empty fields are left out, so that optional parameters stay unset.
+  const values = Object.fromEntries(
+    Object.entries(toRaw(params.value)).filter(
+      ([, value]) => value !== undefined && value !== null && value !== "",
+    ),
+  );
 
-  hasResponse.value = true;
-  loading.value = false;
-  clientResponse.value = response;
-
-  if ("statusCode" in response) statusCode.value = response.statusCode as number;
-
-  if ("rawResponse" in response) rawResponse.value = response.rawResponse;
+  try {
+    response.value = { ok: true, value: await gateway.request(endpoint.value, values as any) };
+  } catch (error) {
+    response.value = { ok: false, error: describeError(error) };
+  } finally {
+    loading.value = false;
+  }
 }
 // #endregion
 
 // #region Extra tools
 const extraTools = computed<Component[]>(() => {
   const tools: Component[] = [];
-  switch (endpointAlias.value) {
-    case "createChallenge":
-    case "createAPIKey":
-      tools.push(CardAuthChallenge);
-      break;
-    case "exportConfigBackup":
-      tools.push(BtnGatewayDownloadBackup);
-      break;
-  }
+  if (endpoint.value === config.export) tools.push(BtnGatewayDownloadBackup);
   return tools;
 });
 // #endregion
 
-const downloadFileName = computed(() => {
-  switch (endpointAlias.value) {
-    case "downloadDDFBundleBlob":
-      return `${params.value.hash}.ddb`;
-    default:
-      return "data.dat";
-  }
-});
+function download(data: Blob) {
+  const name =
+    data instanceof File
+      ? data.name
+      : typeof params.value.hash === "string"
+        ? `${params.value.hash}.ddb`
+        : "data.dat";
+  saveAs(data, name);
+}
 
-async function download(data: unknown) {
-  const blob = isBlob(data) ? data : new Blob([data as any]);
-  saveAs(blob, downloadFileName.value);
+/** The object editor takes any JSON value; its typing only says objects. */
+function asRecord(data: unknown) {
+  return data as Record<string, any>;
 }
 
 function isBlob(data: unknown): data is Blob {
@@ -198,7 +164,7 @@ function isBlob(data: unknown): data is Blob {
             mandatory
             density="compact"
             activatable
-            item-value="alias"
+            item-value="id"
             @update:activated="selectAPI"
           />
         </v-card-text>
@@ -206,11 +172,14 @@ function isBlob(data: unknown): data is Blob {
       <v-card v-if="endpoint" class="ma-2 flex-grow-1">
         <v-form @submit.prevent="send()">
           <v-card-title>
-            {{ endpoint.method.toLocaleUpperCase() }}
-            {{ ("baseURL" in endpoint ? endpoint.baseURL : "") + endpoint.path }}
+            {{ endpoint.method }}
+            {{ endpoint.path || "/" }}
+            <v-chip v-if="endpoint.destructive" color="error" size="small" class="ml-2">
+              Destructive
+            </v-chip>
           </v-card-title>
           <v-card-subtitle class="text-wrap">
-            {{ endpointAlias }} - {{ endpoint.description }}
+            {{ selected?.id }} - {{ endpoint.description }}
           </v-card-subtitle>
           <v-card-text>
             <v-card elevation="3">
@@ -232,7 +201,7 @@ function isBlob(data: unknown): data is Blob {
               <v-card-text v-else>
                 <input-rest-client-param
                   v-for="[name, parameter] in endpointsParams"
-                  :key="`${endpointAlias}/${name}`"
+                  :key="`${selected?.id}/${name}`"
                   v-model="params"
                   :fancy-ui="fancyUI"
                   :gateway="props.gateway"
@@ -250,7 +219,14 @@ function isBlob(data: unknown): data is Blob {
             />
           </v-card-text>
           <v-card-actions>
-            <v-btn type="submit" color="primary" variant="tonal" elevation="3" size="large">
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="tonal"
+              elevation="3"
+              size="large"
+              :loading="loading"
+            >
               Send request
             </v-btn>
           </v-card-actions>
@@ -258,73 +234,38 @@ function isBlob(data: unknown): data is Blob {
       </v-card>
     </div>
 
-    <div v-show="hasResponse">
-      <v-container style="max-width: none">
-        <v-row>
-          <v-col v-if="statusCode" cols="12" lg="6">
-            <v-card>
-              <v-card-title> API Response </v-card-title>
-              <v-card-text>
-                <v-alert
-                  :text="`Status code: ${statusCode}`"
-                  :type="statusCode === 200 ? 'success' : 'error'"
-                />
-                <v-btn
-                  v-if="
-                    typeof rawResponse === 'object' &&
-                    rawResponse !== null &&
-                    rawResponse.type === 'blob'
-                  "
-                  class="ma-2"
-                  append-icon="mdi-download"
-                  @click="download(rawResponse.data)"
-                >
-                  Download Blob
-                </v-btn>
-                <object-editor
-                  v-else-if="rawResponse"
-                  v-model="rawResponse"
-                  :error="false"
-                  height="800px"
-                />
-                <p v-else class="mt-6 ma-2">No content</p>
-              </v-card-text>
-            </v-card>
-          </v-col>
-          <v-col cols="12" lg="6">
-            <v-card>
-              <v-card-title>
-                JS Client :
-                {{ clientResponse.length }}
-                {{ clientResponse.length > 1 ? "responses" : "response" }}
-              </v-card-title>
-              <v-card-text>
-                <div v-for="(response, index) of clientResponse" :key="index" elevation="5">
-                  <v-alert
-                    :text="`Response #${index + 1}`"
-                    :type="response.isOk() ? 'success' : 'error'"
-                  />
-                  <div v-if="response.isOk()">
-                    <v-btn
-                      v-if="isBlob(response.value)"
-                      class="ma-2"
-                      append-icon="mdi-download"
-                      @click="download(response.value)"
-                    >
-                      Download Blob
-                    </v-btn>
-                    <object-editor v-else v-model="response.value" :error="false" height="800px" />
-                  </div>
-                  <div v-else>
-                    <ObjectEditor v-model="response.error" :error="false" height="800px" />
-                  </div>
-                </div>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
-      </v-container>
-    </div>
+    <v-card v-if="response" class="ma-2">
+      <v-card-title> Response </v-card-title>
+      <v-card-text>
+        <v-alert
+          :text="response.ok ? 'Success' : 'Error'"
+          :type="response.ok ? 'success' : 'error'"
+        />
+        <template v-if="response.ok">
+          <v-btn
+            v-if="isBlob(response.value)"
+            class="ma-2"
+            append-icon="mdi-download"
+            @click="download(response.value)"
+          >
+            Download Blob
+          </v-btn>
+          <p v-else-if="response.value === undefined" class="mt-6 ma-2">No content</p>
+          <object-editor
+            v-else
+            :model-value="asRecord(response.value)"
+            :error="false"
+            height="800px"
+          />
+        </template>
+        <object-editor
+          v-else
+          :model-value="asRecord(response.error)"
+          :error="false"
+          height="800px"
+        />
+      </v-card-text>
+    </v-card>
   </template>
 </template>
 

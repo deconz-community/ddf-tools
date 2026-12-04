@@ -1,4 +1,4 @@
-import { gatewayClient } from "@deconz-community/rest-client";
+import { config, createGatewayClient, discoverPhoscon } from "@deconz-community/api-client/gateway";
 import { produce } from "immer";
 import type { ActorRef } from "xstate";
 import { assertEvent, assign, fromPromise, setup } from "xstate";
@@ -12,6 +12,8 @@ export interface DiscoveryResult {
 
 export interface DiscoveryContext {
   results: Map<string, DiscoveryResult>;
+  /** The transport of the scan; the browser's by default. */
+  fetch?: typeof globalThis.fetch;
 }
 
 interface FoundEvent {
@@ -25,6 +27,7 @@ interface FoundEvent {
 export const discoveryMachine = setup({
   types: {
     context: {} as DiscoveryContext,
+    input: {} as { fetch?: typeof globalThis.fetch } | undefined,
     events: {} as
       | {
           type: "START_SCAN";
@@ -44,8 +47,10 @@ export const discoveryMachine = setup({
         input: {
           uris: string | string[] | undefined;
           discoveryMachine: ActorRef<any, FoundEvent>;
+          fetch?: typeof globalThis.fetch;
         };
       }) => {
+        const fetchOption = input.fetch ? { fetch: input.fetch } : {};
         const guesses = [
           "http://localhost",
           "http://localhost:443",
@@ -61,42 +66,30 @@ export const discoveryMachine = setup({
         });
 
         try {
-          const discoveryResult = await gatewayClient().request("discover", {});
-
-          discoveryResult.forEach((result) => {
-            if (!result.isOk()) return;
-
-            result.value.forEach((gateway) => {
-              const uri = `http://${gateway.internalipaddress}:${gateway.internalport}`;
-              if (!guesses.includes(uri)) guesses.push(uri);
-            });
-          });
+          for (const gateway of await discoverPhoscon(fetchOption)) {
+            if (!guesses.includes(gateway.url)) guesses.push(gateway.url);
+          }
         } catch (error) {
           console.error(error);
         }
 
         await Promise.allSettled(
           guesses.map(async (uri) => {
-            const client = gatewayClient({
-              address: uri,
+            const client = createGatewayClient({
+              baseUrl: uri,
               timeout: 1500,
+              onResponseMismatch: () => {},
+              ...fetchOption,
             });
 
-            const results = await client.request("getConfig", {});
+            const basicConfig = await client.request(config.getBasic);
 
-            results.forEach((result) => {
-              if (!result.isOk()) return console.error(result.error);
-
-              const config = result.value;
-
-              input.discoveryMachine.send({
-                // TODO Typing for that
-                type: "GATEWAY_FOUND",
-                id: config.bridgeid,
-                name: config.name,
-                version: config.swversion,
-                uri,
-              });
+            input.discoveryMachine.send({
+              type: "GATEWAY_FOUND",
+              id: basicConfig.bridgeid,
+              name: basicConfig.name,
+              version: basicConfig.swversion,
+              uri,
             });
           }),
         );
@@ -115,8 +108,9 @@ export const discoveryMachine = setup({
 }).createMachine({
   id: "discovery",
 
-  context: (): DiscoveryContext => ({
+  context: ({ input }): DiscoveryContext => ({
     results: new Map(),
+    fetch: input?.fetch,
   }),
 
   initial: "idle",
@@ -134,11 +128,12 @@ export const discoveryMachine = setup({
     scanning: {
       invoke: {
         src: "scanner",
-        input: ({ event, self }) => {
+        input: ({ event, self, context }) => {
           assertEvent(event, "START_SCAN");
           return {
             uris: event.uris,
             discoveryMachine: self,
+            fetch: context.fetch,
           };
         },
         onDone: "idle",
