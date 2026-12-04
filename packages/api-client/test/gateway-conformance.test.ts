@@ -32,6 +32,9 @@ const modules = {
   sensor: gateway.sensor,
   group: gateway.group,
   scene: gateway.scene,
+  rule: gateway.rule,
+  schedule: gateway.schedule,
+  resourcelink: gateway.resourcelink,
 } as Record<string, Record<string, EndpointDefinition>>;
 
 const endpoints: Array<CheckedEndpoint & { module: string; key: string }> = Object.entries(

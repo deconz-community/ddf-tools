@@ -191,6 +191,135 @@ export const sceneSchema = z.strictObject({
   state: z.number(),
 });
 
+/** `rule.cpp · RuleCondition`: the operators a rule condition accepts. */
+export const ruleOperatorSchema = z.enum([
+  "eq",
+  "ne",
+  "gt",
+  "lt",
+  "dx",
+  "ddx",
+  "in",
+  "not in",
+  "stable",
+]);
+
+/** A request the gateway sends to itself, for a rule action or a schedule command. */
+export const requestMethodSchema = z.enum(["PUT", "POST", "DELETE", "GET"]);
+
+/**
+ * A rule condition, as sent to `POST /rules` (`rule.cpp · RuleCondition`): a
+ * resource item, an operator, and the value to compare with. `dx` and
+ * `ddx`/`stable` without a value fire on any change; `ddx`/`stable` take a
+ * duration (`PT00:00:30`), `in`/`not in` a time range (`T08:00:00/T20:00:00`).
+ */
+export const ruleConditionSchema = z.strictObject({
+  address: z
+    .string()
+    .regex(
+      /^\/(sensors|config|groups|lights|alarmsystems)\/.+/,
+      "start with /sensors, /config, /groups, /lights or /alarmsystems",
+    ),
+  operator: ruleOperatorSchema,
+  value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+});
+
+/**
+ * A rule action (`rest_rules.cpp · checkActions`): a request on a resource
+ * (`/groups/1/action`) or a webhook (`http…`), with a JSON object as body.
+ */
+export const ruleActionSchema = z.strictObject({
+  address: z
+    .string()
+    .regex(
+      /^(\/[^/]+\/.+|https?:\/\/.+)$/,
+      "give a resource path (/groups/1/action) or a webhook URL",
+    ),
+  method: requestMethodSchema,
+  body: values,
+});
+
+/** `rest_rules.cpp · ruleToMap`: condition values come back as strings. */
+export const ruleSchema = z.strictObject({
+  name: z.string(),
+  owner: z.string(),
+  created: z.string(),
+  lasttriggered: z.string(),
+  timestriggered: z.number(),
+  status: z.string(),
+  periodic: z.number(),
+  etag: z.string(),
+  conditions: z.array(
+    z.strictObject({ address: z.string(), operator: z.string(), value: z.string().optional() }),
+  ),
+  actions: z.array(z.strictObject({ address: z.string(), method: z.string(), body: values })),
+});
+
+/**
+ * The request a schedule sends (`rest_schedules.cpp · jsonToSchedule`), with
+ * the API key in its address (`/api/<key>/groups/1/action`). The gateway only
+ * runs requests on lights, groups and sensors (`scheduleTimerFired`).
+ */
+export const scheduleCommandSchema = z.strictObject({
+  address: z
+    .string()
+    .regex(
+      /^\/api\/[^/]+\/(lights|groups|sensors)\/.+/,
+      "give a light, group or sensor path with the API key, as /api/<key>/groups/1/action",
+    ),
+  method: requestMethodSchema,
+  body: values,
+});
+
+const clock = String.raw`\d\d:\d\d:\d\d`;
+
+/**
+ * When a schedule runs (`rest_schedules.cpp · jsonToSchedule`): once at a date
+ * (`2026-01-01T07:00:00`), weekly (`W124/T07:00:00`, a bitmap of days with
+ * Monday = 64), after a delay (`PT00:10:00`) or every delay (`R/PT00:10:00`,
+ * `R05/PT00:10:00` for 5 times). Each form takes an optional random spread
+ * (`A00:15:00`).
+ */
+export const scheduleTimeSchema = z
+  .string()
+  .regex(
+    new RegExp(
+      String.raw`^(\d{4}-\d\d-\d\dT${clock}|W([1-9]\d?|1[01]\d|12[0-7])/T${clock}|PT${clock}|R\d{0,2}/PT${clock})(A${clock})?$`,
+    ),
+    "use 2026-01-01T07:00:00, W124/T07:00:00, PT00:10:00 or R/PT00:10:00, optionally followed by A00:15:00",
+  );
+
+/** `rest_schedules.cpp · getScheduleAttributes`. */
+export const scheduleSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+  command: z.object({ address: z.string(), method: z.string(), body: values }),
+  time: z.string(),
+  localtime: z.string().optional(),
+  starttime: z.string().optional(),
+  created: z.string().optional(),
+  status: z.string(),
+  activation: z.string(),
+  autodelete: z.boolean(),
+  etag: z.string(),
+});
+
+/** The resources a resource link groups, by path (`/sensors/2`, `/rules/1`). */
+export const resourcePathSchema = z
+  .string()
+  .regex(/^\/[a-z]+\/[^/]+/, "give a resource path, as /sensors/2");
+
+/** `rest_resourcelinks.cpp · getResourcelinks`: the stored body, with `type` and `owner`. */
+export const resourcelinkSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+  type: z.string(),
+  classid: z.number(),
+  owner: z.string(),
+  recycle: z.boolean(),
+  links: z.array(z.string()),
+});
+
 /** A collection keyed by resource id: `{ "1": {…}, "2": {…} }`. */
 export const collectionOf = <T extends z.ZodType>(item: T) => z.record(id, item);
 

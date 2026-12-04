@@ -16,11 +16,11 @@ import {
 const ERR_MISSING_PARAMETER = 5;
 const ERR_LINK_BUTTON_NOT_PRESSED = 101;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The JSON body; reads a clone, so that a route falling through leaves it to the next one. */
-async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request): Promise<unknown> {
   const text = await request.clone().text();
   if (text.trim() === "") return undefined;
   try {
@@ -30,9 +30,9 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-const success = (value: unknown) => ({ success: value });
+export const success = (value: unknown) => ({ success: value });
 
-function notAvailable(plugin: FakePlugin, resource: string) {
+export function notAvailable(plugin: FakePlugin, resource: string) {
   return plugin.json(
     [deconzError(ERR.RESOURCE_NOT_AVAILABLE, resource, `resource, ${resource}, not available`)],
     404,
@@ -85,7 +85,7 @@ function searchRoute(collection: "lights" | "sensors"): FakeRoute {
   };
 }
 
-function nextId(items: Record<string, unknown>) {
+export function nextId(items: Record<string, unknown>) {
   return String(Math.max(0, ...Object.keys(items).map(Number).filter(Number.isFinite)) + 1);
 }
 
