@@ -35,8 +35,16 @@ export interface CliRuntime {
   prompt: Prompt;
   /** Searches the local network for deCONZ gateways by SSDP, for `duration` milliseconds. */
   discoverSsdp: (options: { duration: number }) => Promise<SsdpGateway[]>;
-  /** Waits `ms` milliseconds, between two attempts to get a gateway API key. */
+  /** Waits `ms` milliseconds: between two attempts to get a gateway API key, before reconnecting. */
   sleep: (ms: number) => Promise<void>;
+  /** The `WebSocket` class of `watch`; `undefined` when the platform has none. */
+  WebSocket: typeof globalThis.WebSocket | undefined;
+  /** The current time, as `watch` prints it. */
+  now: () => Date;
+  /** Calls `callback` once after `ms` milliseconds (`--timeout`); returns what cancels it. */
+  setTimer: (ms: number, callback: () => void) => () => void;
+  /** Calls `callback` on Ctrl-C, instead of exiting; returns what stops listening. */
+  onInterrupt: (callback: () => void) => () => void;
 }
 
 export function processRuntime(): CliRuntime {
@@ -60,6 +68,16 @@ export function processRuntime(): CliRuntime {
     discoverSsdp: async (options) =>
       (await import("@deconz-community/api-client/gateway/node")).discoverSsdp(options),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    WebSocket: globalThis.WebSocket,
+    now: () => new Date(),
+    setTimer: (ms, callback) => {
+      const timer = setTimeout(callback, ms);
+      return () => clearTimeout(timer);
+    },
+    onInterrupt: (callback) => {
+      process.on("SIGINT", callback);
+      return () => void process.off("SIGINT", callback);
+    },
   };
 }
 

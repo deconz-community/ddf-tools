@@ -14,6 +14,7 @@ import { canPrompt, readStdinSecret, type CliRuntime } from "../core/runtime";
 import {
   apiKeyPrefix,
   normalizeGatewayUrl,
+  normalizeWebsocketUrl,
   readGatewayProfiles,
   slugify,
   updateGatewayProfiles,
@@ -301,6 +302,10 @@ async function login(call: AuthCall) {
   const profiles = await readGatewayProfiles(config);
   warnEnvTarget(runtime);
   const urlFlag = option<string>("url");
+  const websocketFlag = option<string>("websocketUrl");
+  const websocketUrl = websocketFlag
+    ? normalizeWebsocketUrl(websocketFlag, "--websocket-url")
+    : undefined;
   const url = urlFlag
     ? normalizeGatewayUrl(urlFlag, "--url")
     : await chooseGateway(runtime, option<boolean>("phoscon") === true);
@@ -324,7 +329,13 @@ async function login(call: AuthCall) {
     default: profile,
     profiles: {
       ...saved.profiles,
-      [profile]: { ...saved.profiles[profile], bridge_id: gateway.bridgeId, url, api_key: apiKey },
+      [profile]: {
+        ...saved.profiles[profile],
+        bridge_id: gateway.bridgeId,
+        url,
+        api_key: apiKey,
+        ...(websocketUrl ? { websocket_url: websocketUrl } : {}),
+      },
     },
   }));
   const result = {
@@ -652,6 +663,10 @@ export const gatewayAuthTarget: AuthTarget = {
         "Read the Phoscon password from stdin, instead of asking for it or unlocking the gateway",
       ),
       new Option("--phoscon", "Also ask the Phoscon discovery service when searching"),
+      new Option(
+        "--websocket-url <url>",
+        "Save the gateway's websocket URL in the profile, when it cannot be deduced (a proxy…)",
+      ),
     ],
     switch: () => [gatewayOption()],
     logout: () => [

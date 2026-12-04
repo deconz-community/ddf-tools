@@ -8,6 +8,8 @@ const profileSchema = z.looseObject({
   /** The gateway's REST API, without `/api`. */
   url: z.string().min(1),
   api_key: z.string().min(1),
+  /** The gateway's websocket, when it cannot be deduced (a proxy…). */
+  websocket_url: z.string().min(1).optional(),
 });
 
 /** The `gateway` section of `config.json`: one profile per gateway, and a default one. */
@@ -56,6 +58,24 @@ export function normalizeGatewayUrl(url: string, source = "the gateway URL"): st
     );
   }
   return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+/** A websocket URL: `ws://` or `wss://`. */
+export function normalizeWebsocketUrl(url: string, source: string): string {
+  let parsed: URL | undefined;
+  try {
+    parsed = new URL(url);
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed || (parsed.protocol !== "ws:" && parsed.protocol !== "wss:")) {
+    throw usageError(
+      `Invalid websocket URL "${url}" in ${source}.`,
+      "Give a ws:// or wss:// URL such as ws://192.168.1.10:443.",
+      "invalid_url",
+    );
+  }
+  return url;
 }
 
 function parse(data: unknown, file: string): GatewayProfiles {

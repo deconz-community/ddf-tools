@@ -21,21 +21,34 @@ import {
 import { GATEWAY_HINTS, gatewayOption } from "../auth/gateway";
 import { invocation, type EndpointGroup, type Invocation } from "../generator/group";
 import { ddfUploadCommand } from "./ddf-upload";
-import { readGatewayProfiles } from "./profiles";
+import { normalizeWebsocketUrl, readGatewayProfiles } from "./profiles";
 import { resolveResourceId } from "./resolve";
 import { requireGatewayTarget } from "./target";
+import { gatewayWatchCommand } from "./watch";
 
-/** The gateway client of one run: the profile `-g`, the environment or the default profile chooses. */
-export async function connectGateway({ option, env, fetch, warn, config }: Invocation) {
+/**
+ * The gateway client of one run: the profile `-g`, the environment or the
+ * default profile chooses. Its websocket: `--websocket-url` >
+ * `DDF_GATEWAY_WEBSOCKET_URL` > the profile's > deduced by the client.
+ */
+export async function connectGateway({ option, env, fetch, warn, config, WebSocket }: Invocation) {
   const target = requireGatewayTarget({
     profile: option<string>("gateway"),
     env,
     profiles: await readGatewayProfiles(config),
   });
+  const flag = option<string>("websocketUrl");
+  const websocketUrl = flag
+    ? normalizeWebsocketUrl(flag, "--websocket-url")
+    : env.DDF_GATEWAY_WEBSOCKET_URL
+      ? normalizeWebsocketUrl(env.DDF_GATEWAY_WEBSOCKET_URL, "DDF_GATEWAY_WEBSOCKET_URL")
+      : target.websocketUrl;
   return createGatewayClient({
     baseUrl: target.url,
     apiKey: target.apiKey,
     fetch,
+    ...(websocketUrl ? { websocketUrl } : {}),
+    ...(WebSocket ? { WebSocket } : {}),
     onResponseMismatch: ({ method, url, issues }) =>
       warn(
         `the response of ${method} ${url} does not match its schema (${issues.length} difference${issues.length === 1 ? "" : "s"}).`,
@@ -102,6 +115,7 @@ export const gatewayGroup: EndpointGroup = {
     const request = client.request as unknown as Request;
     return {
       request: (endpoint, params, { raw }) => request(endpoint, params, { raw }),
+      events: (options) => client.events(options),
       resolve: async (resource, value, { params, exact }) => {
         const known = LISTS[resource];
         if (!known) return value;
@@ -121,6 +135,23 @@ export const gatewayGroup: EndpointGroup = {
         }),
     },
   ],
+  watch: {
+    // A scene belongs to its group: `group watch` shows the `scene-called` of the groups it follows.
+    subject: (event, r) =>
+      event.r === r && typeof event.id === "string"
+        ? event.id
+        : r === "groups" && event.e === "scene-called" && typeof event.gid === "string"
+          ? event.gid
+          : undefined,
+    device: ["light", "sensor"],
+    command: (context, addGroupOptions) =>
+      addGroupOptions(
+        gatewayWatchCommand(context, {
+          connect: (command) => connectGateway(invocation(command, context)),
+          hints: GATEWAY_HINTS,
+        }),
+      ),
+  },
   rawPathHelp:
     "relative to the gateway's API, after /api/<key> which is added (GET /lights/3); a path starting with /api is sent as written.",
   hints: GATEWAY_HINTS,

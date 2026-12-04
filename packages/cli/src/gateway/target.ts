@@ -23,6 +23,8 @@ export interface GatewayTarget {
   selectedBy: GatewaySelection;
   /** Where the URL and the API key come from: the environment or `config.json`. */
   source: "env" | "file";
+  /** The profile's websocket URL, when it saves one. */
+  websocketUrl?: string;
 }
 
 function profileNotFound(name: string, origin: string, profiles: GatewayProfiles) {
@@ -51,6 +53,7 @@ function fromProfile(
     bridgeId: profile.bridge_id,
     selectedBy,
     source: "file",
+    ...(profile.websocket_url ? { websocketUrl: profile.websocket_url } : {}),
   };
 }
 

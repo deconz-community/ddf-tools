@@ -152,6 +152,14 @@ export interface CliRunOptions {
   ssdp?: Array<{ bridgeId: string; url: string; location: string }>;
   /** Called on each wait, after it is recorded (to unlock a gateway meanwhile…). */
   onSleep?: (ms: number, count: number) => void;
+  /** The `WebSocket` class the CLI opens websockets with. Defaults to none. */
+  WebSocket?: typeof globalThis.WebSocket;
+  /** What the clock reads. Defaults to 2026-12-04 12:03:41, local time. */
+  now?: Date;
+  /** Called when the CLI sets a timer (`--timeout`); `fire` runs it now. Timers never fire otherwise. */
+  onTimer?: (ms: number, fire: () => void) => void;
+  /** Called when the CLI listens for Ctrl-C; `interrupt` sends it. */
+  onInterrupt?: (interrupt: () => void) => void;
 }
 
 /**
@@ -174,6 +182,8 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
   /** The durations of the SSDP searches and of the waits, in order. */
   const ssdpSearches: number[] = [];
   const sleeps: number[] = [];
+  /** The durations of the timers the CLI set, in order. */
+  const timers: number[] = [];
   const code = await run(["node", "ddf-tools", ...args], {
     fetch:
       options.fetch ??
@@ -205,6 +215,23 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
       sleeps.push(ms);
       options.onSleep?.(ms, sleeps.length);
     },
+    WebSocket: options.WebSocket,
+    now: () => new Date(options.now ?? new Date(2026, 11, 4, 12, 3, 41)),
+    setTimer: (ms, callback) => {
+      timers.push(ms);
+      let active = true;
+      options.onTimer?.(ms, () => {
+        if (active) callback();
+      });
+      return () => void (active = false);
+    },
+    onInterrupt: (callback) => {
+      let active = true;
+      options.onInterrupt?.(() => {
+        if (active) callback();
+      });
+      return () => void (active = false);
+    },
   });
   const stdout = Buffer.concat(stdoutChunks).toString("utf8");
   return {
@@ -216,6 +243,7 @@ export async function runCli(args: string[], options: CliRunOptions = {}) {
     prompts,
     ssdpSearches,
     sleeps,
+    timers,
     configDir,
     /** stdout parsed as JSON. */
     json: () => JSON.parse(stdout) as unknown,
