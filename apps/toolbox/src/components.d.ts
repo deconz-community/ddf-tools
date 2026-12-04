@@ -22,7 +22,6 @@ declare module 'vue' {
     BundleEditorSignatures: typeof import('./components/bundle-editor/bundle-editor-signatures.vue')['default']
     BundleEditorV2: typeof import('./components/bundle-editor-v2/bundle-editor-v2.vue')['default']
     BundleEditorValidation: typeof import('./components/bundle-editor/bundle-editor-validation.vue')['default']
-    CardAuthChallenge: typeof import('./components/card/card-auth-challenge.vue')['default']
     CardFileUpload: typeof import('./components/card/card-file-upload.vue')['default']
     CardGateway: typeof import('./components/card/card-gateway.vue')['default']
     ChipDdfHash: typeof import('./components/chip/chip-ddf-hash.vue')['default']

@@ -14,7 +14,6 @@ The toolbox is online at <https://deconz-community.github.io/ddf-tools/>.
 | [`packages/validator`](packages/validator)               | [`@deconz-community/ddf-validator`](packages/validator)           | Zod schemas to validate DDF files                                       |
 | [`packages/bundler`](packages/bundler)                   | [`@deconz-community/ddf-bundler`](packages/bundler)               | Read, write and sign DDF bundles (`.ddb`); documents the bundle format  |
 | [`packages/store-api-client`](packages/store-api-client) | [`@deconz-community/store-api-client`](packages/store-api-client) | Typed client for the store API                                          |
-| [`packages/rest-client`](packages/rest-client)           | not published                                                     | Typed client for the deCONZ REST API                                    |
 | [`packages/vscode-extension`](packages/vscode-extension) | not published                                                     | VS Code web extension to open `.ddb` files (work in progress)           |
 
 ## Agent skills

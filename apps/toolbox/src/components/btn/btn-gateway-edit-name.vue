@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { getParamZodSchema } from "@deconz-community/rest-client";
+import { config } from "@deconz-community/api-client/gateway";
+import { toastError } from "~/lib/handleError";
+
+// The `name` field of `config.update`, required here: the dialog always sends one.
+const nameSchema = config.update.params.name.schema.unwrap();
 
 const props = defineProps<{
   gateway: string;
@@ -10,7 +14,7 @@ const gateway = useGateway(toRef(props, "gateway"));
 const editName = useDialogAction(() => {
   if (!gateway.config) return;
 
-  const currentName = gateway.config.name;
+  const currentName = gateway.config.name ?? "";
 
   return {
     title: "Update gateway name",
@@ -20,23 +24,18 @@ const editName = useDialogAction(() => {
     },
     defaultValue: currentName,
     confirmationText: "Save",
-    schema: getParamZodSchema("updateConfig", "body").shape.name,
+    schema: nameSchema,
     onSubmit: async (name) => {
       if (name === currentName) return toast.info("No changes made");
 
-      const results = await gateway.fetch("updateConfig", { body: { name } });
-
-      results.forEach((result) => {
-        if (result.isOk()) {
-          toast.success("Gateway name updated");
-          gateway.send({ type: "REFRESH_CONFIG" });
-        } else {
-          console.error(result.error);
-          toast.error("Failed to update gateway name", {
-            description: result.error.message,
-          });
-        }
-      });
+      try {
+        await gateway.request(config.update, { name });
+        toast.success("Gateway name updated");
+        gateway.send({ type: "REFRESH_CONFIG" });
+      } catch (error) {
+        console.error(error);
+        toastError(error);
+      }
     },
   };
 });

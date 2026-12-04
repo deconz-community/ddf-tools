@@ -1,21 +1,20 @@
 import type {
-  EndpointAlias,
-  ExtractParamsForAlias,
-  ExtractResponseSchemaForAlias,
+  EndpointDefinition,
+  EndpointParams,
+  EndpointResult,
   FindGatewayResult,
   GatewayClient,
-  RequestResultForAlias,
-  ResponseWatcher,
-  ResponseWatcherParam,
-} from "@deconz-community/rest-client";
+} from "@deconz-community/api-client/gateway";
 import type { ActorRef, AnyEventObject } from "xstate";
 
 import type { GatewayCredentials } from "./app";
-import { decode } from "@deconz-community/ddf-bundler";
-
-import { findGateway, websocketSchema } from "@deconz-community/rest-client";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
+import {
+  config as configEndpoints,
+  ddf,
+  device,
+  findGateway,
+  gatewayEventSchema,
+} from "@deconz-community/api-client/gateway";
 
 import { produce } from "immer";
 import {
@@ -28,18 +27,18 @@ import {
   sendTo,
   setup,
 } from "xstate";
-// import { deviceMachine } from './device'
 
-export type BundleDescriptor =
-  ExtractResponseSchemaForAlias<"getDDFBundleDescriptors">["descriptors"][string];
+export type GatewayConfig = EndpointResult<typeof configEndpoints.get>;
+export type GatewayDevice = EndpointResult<typeof device.get>;
+export type BundleDescriptor = Exclude<EndpointResult<typeof ddf.descriptors>[string], number>;
 
 export interface GatewayContext {
   credentials: GatewayCredentials;
+  /** The transport of every client the machine creates; the browser's by default. */
+  fetch?: typeof globalThis.fetch;
   gateway?: GatewayClient;
-  config?: ExtractResponseSchemaForAlias<"getConfig">;
-  devices: Map<string, ExtractResponseSchemaForAlias<"getDevice">>;
-  // devices: Map<string, ActorRefFrom<typeof deviceMachine>>
-  // devices_names: Record<string, string>
+  config?: GatewayConfig;
+  devices: Map<string, GatewayDevice>;
   bundles: Map<string, BundleDescriptor>;
 }
 
@@ -48,7 +47,7 @@ export type AnyGatewayEvent =
   | WebsocketEvent
   | RefreshEvent
   | UpdateEvent
-  | RequestEvent<EndpointAlias>;
+  | RequestEvent;
 
 export type GatewayEvent =
   | {
@@ -58,11 +57,6 @@ export type GatewayEvent =
       type: "UPDATE_CREDENTIALS";
       data: GatewayCredentials;
     };
-/* | {
-  type: 'UPDATE_DEVICE_NAME'
-  deviceID: string
-  name: string
-} */
 
 export type WebsocketEvent =
   | {
@@ -71,10 +65,6 @@ export type WebsocketEvent =
     }
   | {
       type: "WEBSOCKET_ERROR";
-    }
-  | {
-      type: "WEBSOCKET_EVENT";
-      data: any;
     };
 
 export type RefreshEvent = {
@@ -89,32 +79,47 @@ export interface UpdateEvent {
   data: Map<string, BundleDescriptor>;
 }
 
-export interface RequestEventOptions<Alias extends EndpointAlias> {
-  onDone?: (responses: RequestResultForAlias<Alias>) => void;
-}
-
-export interface DoRequestParams<Alias extends EndpointAlias> {
-  alias: Alias;
-  params: ExtractParamsForAlias<Alias>;
-  options?: RequestEventOptions<Alias>;
-}
-
-export type RequestEvent<Alias extends EndpointAlias> = {
+/** A call of one `/gateway` endpoint, answered through `onDone` or `onError`. */
+export interface RequestEvent {
   type: "REQUEST";
-} & DoRequestParams<Alias>;
+  endpoint: EndpointDefinition;
+  params?: unknown;
+  onDone?: (result: unknown) => void;
+  /** Receives the `ApiError` the client threw. */
+  onError?: (error: unknown) => void;
+}
 
-export function gatewayRequest<Alias extends EndpointAlias>(
-  alias: Alias,
-  params: ExtractParamsForAlias<Alias>,
-  options: RequestEventOptions<Alias> = {},
-): AnyGatewayEvent {
+export function gatewayRequest<E extends EndpointDefinition>(
+  endpoint: E,
+  params: EndpointParams<E> | undefined,
+  onDone?: (result: EndpointResult<E>) => void,
+  onError?: (error: unknown) => void,
+): RequestEvent {
   return {
     type: "REQUEST",
-    alias,
+    endpoint,
     params,
-    options,
-  } as any;
+    onDone: onDone as RequestEvent["onDone"],
+    onError,
+  };
 }
+
+/** Every page of the bundle descriptors, keyed by bundle hash. */
+async function fetchBundleDescriptors(gateway: GatewayClient) {
+  const bundles = new Map<string, BundleDescriptor>();
+  let next: number | undefined;
+  do {
+    const page = await gateway.request(ddf.descriptors, next === undefined ? {} : { next });
+    for (const [hash, descriptor] of Object.entries(page)) {
+      if (hash !== "next" && typeof descriptor === "object") bundles.set(hash, descriptor);
+    }
+    next = page.next;
+  } while (next !== undefined);
+  return bundles;
+}
+
+/** Endpoints after which the machine reads the bundle list again. */
+const changesBundles = new Set<EndpointDefinition>([ddf.uploadBundle]);
 
 export const gatewayMachine = setup({
   types: {
@@ -122,22 +127,27 @@ export const gatewayMachine = setup({
     events: {} as AnyGatewayEvent,
     input: {} as {
       credentials: GatewayCredentials;
+      fetch?: typeof globalThis.fetch;
     },
   },
 
   actors: {
-    // deviceMachine,
-
     connectToGateway: fromPromise<
       FindGatewayResult,
       {
-        URIs: string[];
+        uris: string[];
         apiKey: string;
-        expectedBridgeID: string;
+        bridgeId: string;
+        fetch?: typeof globalThis.fetch;
       }
-    >(({ input }) => {
-      return findGateway(input.URIs, input.apiKey, input.expectedBridgeID);
-    }),
+    >(({ input }) =>
+      findGateway({
+        uris: input.uris,
+        apiKey: input.apiKey,
+        bridgeId: input.bridgeId,
+        ...(input.fetch ? { fetch: input.fetch } : {}),
+      }),
+    ),
 
     // #region connectToGatewayWebsocket
     connectToGatewayWebsocket: fromCallback<
@@ -149,7 +159,6 @@ export const gatewayMachine = setup({
       }
     >(({ sendBack, input, system }) => {
       const scope = effectScope(true);
-      const schema = websocketSchema();
 
       scope.run(() => {
         const { data } = useWebSocket(input.uri, {
@@ -167,7 +176,7 @@ export const gatewayMachine = setup({
 
           const raw = JSON.parse(data);
 
-          const message = schema.safeParse(raw);
+          const message = gatewayEventSchema.safeParse(raw);
 
           if (!message.success) {
             if (system.get("app")?.getSnapshot()?.context?.settings?.developerMode) {
@@ -178,55 +187,42 @@ export const gatewayMachine = setup({
             return console.error("Cant parse websocket message", raw, message.error);
           }
 
-          switch (message.data.e) {
+          const event = message.data;
+          switch (event.e) {
             case "added": {
               // TODO: Remplace with the ADD_DEVICE event
               sendBack({ type: "REFRESH_DEVICES" });
 
-              let description: string | undefined;
-              switch (message.data.r) {
-                case "sensors":
-                  description = message.data.sensor.name;
-                  break;
-                case "lights":
-                  description = message.data.light.name;
-              }
+              const resource =
+                event.r === "sensors"
+                  ? event.sensor
+                  : event.r === "lights"
+                    ? event.light
+                    : undefined;
+              const description = typeof resource === "object" ? resource.name : undefined;
 
-              if (description) {
-                toast.info("Device added", {
-                  description: description as string,
-                });
+              if (typeof description === "string") {
+                toast.info("Device added", { description });
               }
               break;
             }
             case "deleted": {
               // TODO: Remplace with the REMOVE_DEVICE event
               sendBack({ type: "REFRESH_DEVICES" });
-
               break;
             }
           }
-
-          /*
-          if ('uniqueid' in message.data) {
-            const { uniqueid } = message.data
-
-            const devices = input.gateway.getSnapshot().context.devices as GatewayContext['devices']
-            devices.forEach((device) => {
-              const { context } = device.getSnapshot()
-              if (!uniqueid.startsWith(context.deviceID))
-                return
-
-              device.send({ type: 'WEBSOCKET_EVENT', data: message.data })
-            })
-          }
-          */
         });
       });
 
       return () => scope.stop();
     }),
+    // #endregion
 
+    // #region fetchConfig
+    fetchConfig: fromPromise<GatewayConfig, { gateway: GatewayClient }>(({ input }) =>
+      input.gateway.request(configEndpoints.get),
+    ),
     // #endregion
 
     // #region fetchBundles
@@ -237,37 +233,15 @@ export const gatewayMachine = setup({
         manual?: boolean;
       }
     >(async ({ input }) => {
-      const { gateway } = input;
-      const newList = new Map<string, BundleDescriptor>();
-
-      let hasMore = true;
-      let next: string | number | undefined;
-
-      while (hasMore) {
-        const results = await gateway.request("getDDFBundleDescriptors", { next });
-
-        results.forEach((result) => {
-          if (result.isErr()) throw new Error("Failed to fetch bundle");
-
-          for (const [key, value] of Object.entries(result.value.descriptors))
-            newList.set(key, value);
-
-          if (result.value.next) {
-            next = result.value.next;
-          } else {
-            next = undefined;
-            hasMore = false;
-          }
-        });
-      }
+      const bundles = await fetchBundleDescriptors(input.gateway);
 
       if (input.manual) {
         toast.info("Bundle list updated", {
-          description: `${newList.size} bundles found`,
+          description: `${bundles.size} bundles found`,
         });
       }
 
-      return newList;
+      return bundles;
     }),
     // #endregion
 
@@ -280,21 +254,13 @@ export const gatewayMachine = setup({
       }
     >(async ({ input }) => {
       const { gateway } = input;
-      const devices = new Map<string, ExtractResponseSchemaForAlias<"getDevice">>();
+      const devices = new Map<string, GatewayDevice>();
 
-      const devicesResults = await gateway.request("getDevices", {});
-
-      for (const result of devicesResults) {
-        if (result.isErr()) throw result.error;
-
-        for (const deviceUniqueID of result.value) {
-          const deviceData = await gateway.request("getDevice", { deviceUniqueID });
-
-          for (const deviceResult of deviceData) {
-            if (deviceResult.isErr()) continue;
-
-            devices.set(deviceUniqueID, deviceResult.value);
-          }
+      for (const uniqueid of await gateway.request(device.list)) {
+        try {
+          devices.set(uniqueid, await gateway.request(device.get, { uniqueid }));
+        } catch (error) {
+          console.error(error);
         }
       }
 
@@ -310,60 +276,28 @@ export const gatewayMachine = setup({
 
     // #region doRequest
     doRequest: fromPromise<
-      {
-        response: RequestResultForAlias<EndpointAlias>;
-        previousEvent?: AnyGatewayEvent;
-      },
+      void,
       {
         gateway: GatewayClient;
-        request: DoRequestParams<EndpointAlias>;
-        previousEvent?: AnyGatewayEvent;
+        request: RequestEvent;
+        parent: ActorRef<any, AnyGatewayEvent>;
       }
     >(async ({ input }) => {
-      const { gateway, request } = input;
-      const response = await gateway.request(request.alias, request.params);
-      request.options?.onDone?.(response);
-      return {
-        response,
-        previousEvent: input.previousEvent,
-      };
+      const { gateway, request, parent } = input;
+      let result: unknown;
+      try {
+        result = await gateway.request(
+          request.endpoint,
+          request.params as EndpointParams<EndpointDefinition>,
+        );
+      } catch (error) {
+        request.onError?.(error);
+        return;
+      }
+      // The client has no hooks: the machine keeps its own state up to date.
+      if (changesBundles.has(request.endpoint)) parent.send({ type: "REFRESH_BUNDLES" });
+      request.onDone?.(result);
     }),
-    // #endregion
-
-    // #region request watcher
-    responseWatcher: fromCallback<UpdateEvent, { gateway: GatewayClient }>(({ input, sendBack }) =>
-      input.gateway.addResponseWatcher(async (response) => {
-        switch (response.alias) {
-          // #region uploadDDFBundle
-          case "uploadDDFBundle": {
-            const { params, results } =
-              response as unknown as ResponseWatcherParam<"uploadDDFBundle">;
-            for (const result of results) {
-              if (result.isOk()) {
-                const bundle = await decode(params.body);
-                sendBack({
-                  type: "UPDATE_BUNDLES",
-                  method: "set",
-                  data: new Map([
-                    [
-                      bytesToHex(bundle.data.hash!),
-                      {
-                        ...bundle.data.desc,
-                        file_hash: bytesToHex(
-                          sha256(new Uint8Array(await params.body.arrayBuffer())),
-                        ),
-                      },
-                    ],
-                  ]),
-                });
-              }
-            }
-            break;
-          }
-          // #endregion
-        }
-      }),
-    ),
     // #endregion
   },
 
@@ -373,12 +307,20 @@ export const gatewayMachine = setup({
       config: undefined,
       bundles: new Map(),
     }),
+
+    spawnRequest: enqueueActions(({ enqueue, context, event, self }) => {
+      assertEvent(event, "REQUEST");
+      enqueue.spawnChild("doRequest", {
+        input: { gateway: context.gateway!, request: event, parent: self },
+      });
+    }),
   },
 }).createMachine({
   id: "gateway",
 
   context: ({ input }) => ({
     credentials: input.credentials,
+    fetch: input.fetch,
     gateway: undefined,
     devices: new Map(),
     config: undefined,
@@ -398,57 +340,50 @@ export const gatewayMachine = setup({
       invoke: {
         src: "connectToGateway",
         input: ({ context }) => ({
-          URIs: context.credentials.URIs.api,
+          uris: context.credentials.URIs.api,
           apiKey: context.credentials.apiKey,
-          expectedBridgeID: context.credentials.id,
+          bridgeId: context.credentials.id,
+          fetch: context.fetch,
         }),
         onDone: [
           {
             target: "online",
-            guard: ({ event }) => event.output.isOk() && event.output.unwrap().code === "ok",
+            guard: ({ event }) => event.output.code === "ok",
             actions: enqueueActions(({ enqueue, event }) => {
-              const result = event.output.unwrap();
+              const result = event.output;
+              if (result.code !== "ok") throw new Error("Invalid state");
 
-              if (
-                !event.output.isOk() ||
-                result.code !== "ok" ||
-                result.config.authenticated === false
-              )
-                throw new Error("Invalid state");
-
-              enqueue.assign({
-                gateway: result.gateway,
-              });
+              enqueue.assign({ gateway: result.gateway.client });
 
               enqueue.raise({ type: "REFRESH_DEVICES" });
 
-              const websocketURI = new URL(result.uri);
+              const websocketURI = new URL(result.gateway.uri);
               websocketURI.protocol = "ws:";
-              websocketURI.port = result.config.websocketport.toString();
+              websocketURI.port = String(result.gateway.config.websocketport ?? 443);
               enqueue.raise({ type: "WEBSOCKET_CONNECT", uri: websocketURI.toString() });
             }),
           },
           {
             target: "offline.error.unreachable",
-            guard: ({ event }) =>
-              event.output.isErr() && event.output.unwrapErr().code === "unreachable",
+            guard: ({ event }) => event.output.code === "unreachable",
+          },
+          {
+            target: "offline.error.bridgeIdMismatch",
+            guard: ({ event }) => event.output.code === "bridge_id_mismatch",
           },
           {
             target: "offline.error.invalidApiKey",
-            guard: ({ event }) =>
-              event.output.isOk() &&
-              ["invalid_api_key", "bridge_id_mismatch"].includes(event.output.unwrap().code),
-            actions: enqueueActions(({ enqueue, event }) => {
-              const result = event.output.unwrap();
-              enqueue.assign({
-                gateway: result.gateway,
-              });
+            guard: ({ event }) => event.output.code === "invalid_api_key",
+            actions: assign({
+              gateway: ({ event }) =>
+                event.output.code === "invalid_api_key" ? event.output.gateway.client : undefined,
             }),
           },
           {
             target: "offline.error",
           },
         ],
+        onError: "offline.error",
       },
     },
 
@@ -456,29 +391,10 @@ export const gatewayMachine = setup({
       type: "parallel",
       entry: ["cleanupGatewayData"],
       exit: ["cleanupGatewayData"],
-      invoke: {
-        src: "responseWatcher",
-        input: ({ context }) => ({
-          gateway: context.gateway!,
-        }),
-      },
 
       on: {
         DISCONNECT: "offline.disabled",
-        REQUEST: {
-          actions: enqueueActions(({ enqueue, context, event }) => {
-            enqueue.spawnChild("doRequest", {
-              input: {
-                gateway: context.gateway!,
-                request: {
-                  alias: event.alias,
-                  params: event.params,
-                  options: event.options,
-                },
-              },
-            });
-          }),
-        },
+        REQUEST: { actions: "spawnRequest" },
         UPDATE_BUNDLES: {
           actions: assign({
             bundles: ({ event, context }) =>
@@ -519,41 +435,34 @@ export const gatewayMachine = setup({
 
             pooling: {
               invoke: {
-                src: "doRequest",
-                input: ({ context }) => ({
-                  gateway: context.gateway!,
-                  request: {
-                    alias: "getConfig",
-                    params: {},
-                  },
-                }),
+                src: "fetchConfig",
+                input: ({ context }) => ({ gateway: context.gateway! }),
                 onDone: {
                   target: "idle",
                   actions: enqueueActions(({ enqueue, event, context }) => {
-                    const response = event.output.response as RequestResultForAlias<"getConfig">;
-                    response.forEach((result) => {
-                      if (!result.isOk()) {
-                        console.error(result.error);
-                        return toast.warning("Something went wrong when refreshing config");
-                      }
+                    const config = event.output;
 
-                      const config = result.value;
+                    // Save new config
+                    enqueue.assign({ config });
 
-                      // Save new config
-                      enqueue.assign({ config });
-
-                      // Update the name of the gateway if it changed
-                      if (config.name !== context.credentials.name) {
-                        enqueue.raise({
-                          type: "UPDATE_CREDENTIALS",
-                          data: {
-                            ...context.credentials,
-                            name: config.name,
-                          },
-                        });
-                      }
-                    });
+                    // Update the name of the gateway if it changed
+                    if (config.name !== undefined && config.name !== context.credentials.name) {
+                      enqueue.raise({
+                        type: "UPDATE_CREDENTIALS",
+                        data: {
+                          ...context.credentials,
+                          name: config.name,
+                        },
+                      });
+                    }
                   }),
+                },
+                onError: {
+                  target: "idle",
+                  actions: ({ event }) => {
+                    console.error(event.error);
+                    toast.warning("Something went wrong when refreshing config");
+                  },
                 },
               },
             },
@@ -589,28 +498,20 @@ export const gatewayMachine = setup({
                 }),
                 onDone: {
                   target: "idle",
-                  actions: enqueueActions(({ enqueue, event }) => {
-                    enqueue.assign({ devices: event.output });
-                  }),
+                  actions: assign({ devices: ({ event }) => event.output }),
                 },
                 onError: {
                   target: "idle",
-                  actions: enqueueActions(({ event }) => {
+                  actions: ({ event }) => {
                     toast.error("Failed to fetch devices");
-                    console.error(event);
-                  }),
+                    console.error(event.error);
+                  },
                 },
               },
             },
           },
 
-          exit: enqueueActions(({ enqueue /* , context */ }) => {
-            /*
-            const { devices } = context
-            devices.forEach(device => enqueue.stopChild(device))
-            */
-            enqueue.assign({ devices: new Map() });
-          }),
+          exit: assign({ devices: new Map() }),
         },
         // #endregion
 
@@ -654,13 +555,16 @@ export const gatewayMachine = setup({
               },
             },
             fetching: {
+              on: {
+                // A change during a read (a second upload…): read again from the start.
+                REFRESH_BUNDLES: { target: "fetching", reenter: true },
+              },
               invoke: {
                 input: ({ context, event }) => ({
                   gateway: context.gateway!,
                   manual: event.type === "REFRESH_BUNDLES" ? event.manual : false,
                 }),
                 src: "fetchBundles",
-                // TODO move in the fetchBundles invoke ?
                 onDone: {
                   target: "idle",
                   actions: raise(({ event }) => ({
@@ -669,8 +573,13 @@ export const gatewayMachine = setup({
                     data: event.output,
                   })),
                 },
-                // TODO Display an error message
-                onError: "idle",
+                onError: {
+                  target: "idle",
+                  actions: ({ event }) => {
+                    toast.error("Failed to fetch bundles");
+                    console.error(event.error);
+                  },
+                },
               },
             },
           },
@@ -693,22 +602,11 @@ export const gatewayMachine = setup({
           },
           states: {
             unreachable: {},
+            bridgeIdMismatch: {},
             invalidApiKey: {
               on: {
-                REQUEST: {
-                  actions: enqueueActions(({ enqueue, context, event }) => {
-                    enqueue.spawnChild("doRequest", {
-                      input: {
-                        gateway: context.gateway!,
-                        request: {
-                          alias: event.alias,
-                          params: event.params,
-                          options: event.options,
-                        },
-                      },
-                    });
-                  }),
-                },
+                // Calls without an API key (the explorer's public routes) still work.
+                REQUEST: { actions: "spawnRequest" },
               },
             },
             unknown: {},
