@@ -9,7 +9,7 @@ import {
   resolveOutputFormat,
   type CliContext,
 } from "../core/context";
-import { rethrowWithHints, usageError, type ErrorHints } from "../core/errors";
+import { rethrowWithHints, type ErrorHints } from "../core/errors";
 
 export type AuthVerb = "login" | "list" | "status" | "switch" | "logout" | "token";
 
@@ -24,13 +24,12 @@ export interface AuthCall {
 
 /**
  * One kind of credentials `auth` manages, selected by its flag: store accounts
- * (`--store`) now, gateway profiles with #185, which will be the target used
- * when no flag is given.
+ * with `--store`, gateway profiles when no flag is given.
  */
 export interface AuthTarget {
-  /** The flag without dashes (`store` for `--store`). */
-  flag: string;
-  /** Help of the flag. */
+  /** The flag without dashes (`store` for `--store`); none for the default target. */
+  flag?: string;
+  /** What the target manages, for the help. */
   description: string;
   /** Options a verb takes for this target. Shared names are declared once. */
   options?: Partial<Record<AuthVerb, () => Option[]>>;
@@ -42,7 +41,7 @@ const VERBS: Record<AuthVerb, { description: string; writes?: string }> = {
   login: { description: "Sign in and save the credentials.", writes: "sign in" },
   list: { description: "List the saved credentials, without any network call." },
   status: { description: "Check the saved credentials online." },
-  switch: { description: "Change the default account." },
+  switch: { description: "Change the default profile or account." },
   logout: { description: "Remove saved credentials.", writes: "sign out" },
   token: { description: "Print the secret on stdout." },
 };
@@ -52,7 +51,7 @@ function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[])
   const command = addReadOnlyOption(addOutputOptions(new Command(verb).description(description)));
   const declared = new Set<string>();
   for (const target of targets) {
-    command.addOption(new Option(`--${target.flag}`, target.description));
+    if (target.flag) command.addOption(new Option(`--${target.flag}`, target.description));
     for (const option of target.options?.[verb]?.() ?? []) {
       if (declared.has(option.long!)) continue;
       declared.add(option.long!);
@@ -65,14 +64,9 @@ function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[])
     const format = await resolveOutputFormat(context, self);
     // Read-only mode refuses login and logout whatever the target.
     if (writes) assertWritable(self, context.runtime.env, writes);
-    const target = targets.find((candidate) => self.getOptionValue(candidate.flag) === true);
-    if (!target) {
-      throw usageError(
-        "Gateway profiles are not available yet.",
-        `Add ${targets.map(({ flag }) => `--${flag}`).join(" or ")} to manage those credentials.`,
-        "target_required",
-      );
-    }
+    const target =
+      targets.find(({ flag }) => flag && self.getOptionValue(flag) === true) ??
+      targets.find(({ flag }) => !flag)!;
     await rethrowWithHints(target.hints, () =>
       target.verbs[verb]({
         context,
@@ -90,7 +84,9 @@ export function authCommand(context: CliContext, targets: AuthTarget[]): Command
   const auth = addReadOnlyOption(
     addOutputOptions(
       new Command("auth").description(
-        `Manage saved credentials (${targets.map(({ flag }) => `--${flag}`).join(", ")}), in ${context.config.path}.`,
+        `Manage saved credentials (${targets
+          .map(({ flag, description }) => (flag ? `--${flag}: ${description}` : description))
+          .join("; ")}), in ${context.config.path}.`,
       ),
     ),
   );

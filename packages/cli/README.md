@@ -208,7 +208,47 @@ ddf-tools auth token --store                     # prints the token on stdout
 - `auth status` exits non-zero only when the default account is invalid (3) or unreachable (5); with
   no account at all, it exits 0.
 - `--read-only` refuses `login` and `logout`.
-- `auth` without `--store` will manage gateway profiles; until then it asks for `--store`.
+
+#### Gateway profiles
+
+`ddf-tools auth …` without `--store` manages gateway profiles: one per deCONZ gateway, identified by
+its bridge ID, with a default one kept apart from the default store account. They are saved in
+`config.json` (mode 0600) with the gateway's URL and API key.
+
+```bash
+ddf-tools auth login                             # on a terminal: search, choose, then get a key
+ddf-tools auth login --url http://192.168.1.10:80 --name home
+ddf-tools auth login --phoscon                   # also ask https://phoscon.de/discover
+printf '%s' "$KEY" | ddf-tools auth login --url http://192.168.1.10 --api-key-stdin
+printf '%s' "$PASSWORD" | ddf-tools auth login --url http://192.168.1.10 --password-stdin
+ddf-tools auth list                              # no network call
+ddf-tools auth status --json                     # diagnoses every gateway
+ddf-tools auth switch -g home
+ddf-tools auth logout -g home                    # revokes the key on the gateway first
+ddf-tools auth logout -g home --local-only
+ddf-tools auth token -g home                     # prints the API key on stdout
+```
+
+- Without `--url`, `login` searches on a terminal: SSDP for about 3 s, then the local addresses
+  `http://localhost:80`, `http://localhost:8080`, `http://homeassistant.local:40850` and
+  `http://core-deconz.local.hass.io:40850`, each read without a key; then you choose. The Phoscon
+  discovery service is only asked with `--phoscon`, and a failure there is only a warning. Without
+  a terminal, `--url` is required (exit code 2).
+- The API key comes from `--api-key-stdin`, else from the Phoscon password (`--password-stdin`, or
+  asked on a terminal; leave it empty to skip), else by unlocking the gateway: click
+  “Authenticate app” in Phoscon (Gateway › Advanced) within 60 s while `login` retries every 2 s.
+  The key is named `ddf-tools#<hostname>` on the gateway. No secret is ever accepted as an argument.
+- The profile is named after the gateway (as a slug), or `--name`. Logging in again to the same
+  gateway updates its profile; a profile name that belongs to another bridge ID is refused.
+- The gateway a command uses is `-g, --gateway <profile>` (anywhere on the command line), else
+  `DDF_GATEWAY_URL` with `DDF_GATEWAY_API_KEY` (both or neither), else `DDF_GATEWAY` (a profile
+  name), else the default profile. The environment is never written to `config.json`; `switch` and
+  `logout` refuse to act on a gateway it chose, and `login` warns.
+- `auth status` reports `ok`, `invalid_api_key`, `bridge_id_mismatch` or `unreachable` for each
+  gateway, with its versions and where its URL and key come from. It exits non-zero only when the
+  default gateway fails: 3 (key refused), 4 (another gateway at that address) or 5 (unreachable).
+- `logout` removes the profile even when the gateway cannot be reached, with a warning.
+- `--read-only` refuses `login` and `logout`.
 
 #### Store
 

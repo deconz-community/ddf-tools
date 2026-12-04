@@ -119,6 +119,18 @@ describe("built ddf-tools binary", { timeout: 30_000 }, () => {
     });
   });
 
+  it("lists gateway profiles as JSON and exits 2 from a gateway login without a URL", async () => {
+    const list = await ddfTools(["auth", "list", "--json"]);
+    const login = await ddfTools(["auth", "login", "--json"]);
+
+    expect(list).toEqual({ code: 0, stdout: '{\n  "gateway": []\n}\n', stderr: "" });
+    expect(login.code).toBe(2);
+    expect(login.stdout).toBe("");
+    expect(JSON.parse(login.stderr)).toMatchObject({
+      error: { kind: "usage", code: "url_required", hint: expect.stringContaining("--url") },
+    });
+  });
+
   it("prints the catalogue and saves settings under XDG_CONFIG_HOME", async () => {
     const catalogue = await ddfTools(["--help", "--json"]);
     const set = await ddfTools(["settings", "set", "output", "json"]);

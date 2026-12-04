@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { Command as TypedCommand } from "@commander-js/extra-typings";
 import { CommanderError, type Command } from "commander";
 import { authCommand } from "./auth/command";
+import { gatewayAuthTarget, gatewayOption } from "./auth/gateway";
 import { storeAuthTarget } from "./auth/store";
 import { bulkCommand } from "./bulk";
 import { bundleCommand } from "./bundle";
@@ -39,13 +40,14 @@ export function createProgram(context: CliContext): Command {
     .enablePositionalOptions();
   addOutputOptions(program as unknown as Command);
   addReadOnlyOption(program as unknown as Command);
+  (program as unknown as Command).addOption(gatewayOption());
 
   const root = program as unknown as Command;
   root.addCommand(validateCommand(context));
   root.addCommand(bundleCommand(context));
   root.addCommand(bulkCommand(context));
   root.addCommand(removedCommand("upload", UPLOAD_REMOVED("upload")), { hidden: true });
-  root.addCommand(authCommand(context, [storeAuthTarget]));
+  root.addCommand(authCommand(context, [gatewayAuthTarget, storeAuthTarget]));
   root.addCommand(settingsCommand(context));
   root.addCommand(createGroupCommand(storeGroup, context));
   return root;

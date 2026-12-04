@@ -118,6 +118,8 @@ async function run(args: string[], options: { stdin?: string; env?: Record<strin
     prompt: async () => {
       throw new Error("No prompt in generator tests");
     },
+    discoverSsdp: async () => [],
+    sleep: async () => {},
   });
   const group = createGroupCommand(fakeGroup(calls), context);
   const root = new Command("ddf-tools").enablePositionalOptions().exitOverride();

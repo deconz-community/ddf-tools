@@ -41,6 +41,17 @@ When the human asks you only to look, run with `--read-only` (or `DDF_READ_ONLY=
 
 Secrets stay out of the conversation. The CLI reads them only from a prompt, `--*-stdin` or `DDF_*` environment variables, so ask the human to run any command that takes a secret in their own terminal.
 
+Gateway profiles are managed without a flag: one profile per deCONZ gateway, one of them the default. `-g <profile>` picks another one.
+
+- `ddf-tools auth status --json`: diagnoses every gateway (`ok`, `invalid_api_key`, `bridge_id_mismatch`, `unreachable`) with its versions. Safe to run anytime.
+- `ddf-tools auth list --json`: the saved gateway profiles and the default one, without a network call.
+- `ddf-tools auth login`: the human runs it, because it searches the network, asks for the Phoscon password or waits for them to click “Authenticate app” in Phoscon. Without a terminal it needs `--url`.
+- `ddf-tools auth switch -g <profile>`: changes the default gateway. Ask first: it affects the human's later commands too.
+- `ddf-tools auth logout -g <profile>`: revokes the API key on the gateway and forgets the profile. Run it only after explicit confirmation.
+- `ddf-tools auth token -g <profile>`: prints a secret. Use it only when the human asks for it, and keep its output out of your reply.
+
+`DDF_GATEWAY_URL` with `DDF_GATEWAY_API_KEY`, or `DDF_GATEWAY` (a profile name), win over the default profile; `auth switch` and `auth logout` then refuse to act on that gateway.
+
 Store accounts are managed with `--store`: one account per store URL, one of them the default. `--url <url>` picks another store than the default one.
 
 - `ddf-tools auth status --store --json`: checks every saved store account online. Safe to run anytime.

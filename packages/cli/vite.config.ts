@@ -41,6 +41,15 @@ export default defineConfig({
         __dirname,
         "../api-client/src/store/index.ts",
       ),
+      // Before `/gateway`: the first alias that matches wins.
+      "@deconz-community/api-client/gateway/node": path.resolve(
+        __dirname,
+        "../api-client/src/gateway/node/index.ts",
+      ),
+      "@deconz-community/api-client/gateway": path.resolve(
+        __dirname,
+        "../api-client/src/gateway/index.ts",
+      ),
       "~/": `${path.resolve(__dirname, "src")}/`,
     },
   },

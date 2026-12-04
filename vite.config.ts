@@ -7,6 +7,9 @@ export default defineConfig({
       "@deconz-community/ddf-validator": `${import.meta.dirname}/packages/validator/index.ts`,
       // The toolbox and CLI tests import the store client from source; the package is only built on release.
       "@deconz-community/api-client/store": `${import.meta.dirname}/packages/api-client/src/store/index.ts`,
+      // Before `/gateway`: the first alias that matches wins.
+      "@deconz-community/api-client/gateway/node": `${import.meta.dirname}/packages/api-client/src/gateway/node/index.ts`,
+      "@deconz-community/api-client/gateway": `${import.meta.dirname}/packages/api-client/src/gateway/index.ts`,
     },
   },
   staged: {

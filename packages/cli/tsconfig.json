@@ -8,6 +8,8 @@
       "@deconz-community/ddf-bundler": ["../bundler/index.ts"],
       "@deconz-community/ddf-validator": ["../validator/index.ts"],
       "@deconz-community/api-client/store": ["../api-client/src/store/index.ts"],
+      "@deconz-community/api-client/gateway": ["../api-client/src/gateway/index.ts"],
+      "@deconz-community/api-client/gateway/node": ["../api-client/src/gateway/node/index.ts"],
       "~/*": ["./src/*"]
     },
     "resolveJsonModule": true,
