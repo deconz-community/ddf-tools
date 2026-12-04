@@ -38,6 +38,7 @@ const modules = {
   userparameter: gateway.userparameter,
   capabilities: gateway.capabilities,
   info: gateway.info,
+  scene: gateway.scene,
 } as Record<string, Record<string, EndpointDefinition>>;
 
 const endpoints: Array<CheckedEndpoint & { module: string; key: string }> = Object.entries(

@@ -16,7 +16,7 @@ await gw.request(light.setState, { id: "2", on: true }); // { on: true }
 for await (const message of gw.events()) if (message.valid) console.log(message.event);
 ```
 
-- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `device`, `ddf`, `alarmSystem`, `touchlink`, `userparameter`, `capabilities`, `info`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
+- Endpoints are grouped in modules (`config`, `light`, `sensor`, `group`, `scene`, `device`, `ddf`, `alarmSystem`, `touchlink`, `userparameter`, `capabilities`, `info`), each checked against the `deconz-rest-plugin` commit named in its header. Every endpoint names the plugin function it mirrors.
 - Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
 - Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
 - A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
@@ -41,7 +41,7 @@ printf '%s' "$DDF_KEY" | pnpm --dir packages/api-client run record-fixtures -- -
 unset DDF_KEY
 ```
 
-- It only sends `GET` requests: `GET /api/config` without a key, then the config and every resource (lights, sensors, groups and the scenes of each group, devices, DDF descriptors, alarm systems, rules, schedules, resource links, user parameters, capabilities, time zones), with `Accept: application/vnd.ddel.v1.1`. Then it records websocket events for `--events-duration` seconds (180 by default, `0` to skip). Trigger a few events during that time (switch a light, press a button, open a door sensor, recall a scene).
+- It only sends `GET` requests: `GET /api/config` without a key, then the config and every resource (lights, sensors, groups, the scenes of each group and each of those scenes, devices, DDF descriptors, alarm systems, rules, schedules, resource links, user parameters, capabilities, time zones), with `Accept: application/vnd.ddel.v1.1`. Then it records websocket events for `--events-duration` seconds (180 by default, `0` to skip). Trigger a few events during that time (switch a light, press a button, open a door sensor, recall a scene).
 - The API key is read from stdin only. Passing it as an argument is refused.
 - The output is anonymized before it is written, the same way on every run: bridge ID, MACs, IPs, API keys, whitelist user names, `uniqueid`s (the manufacturer prefix is kept), the daylight sensor location and the Wi-Fi name. Resource names are kept, so check them before committing.
 - It writes `meta.json` (firmware and plugin versions, `Accept` header, paths the gateway did not have), `resources.json` and `events.json` to `test/support/fixtures/gateway/` (`--out <dir>` to change it). `--websocket-url <url>` overrides the websocket URL deduced from `--url` and `/config`.

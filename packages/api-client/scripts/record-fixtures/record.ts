@@ -114,7 +114,13 @@ export async function recordFixtures(options: RecordOptions): Promise<GatewayFix
   for (const path of COLLECTIONS) await read(path);
 
   const groups = resources["/groups"];
-  if (isObject(groups)) for (const id of Object.keys(groups)) await read(`/groups/${id}/scenes`);
+  if (isObject(groups)) {
+    for (const id of Object.keys(groups)) {
+      const scenes = await read(`/groups/${id}/scenes`);
+      if (isObject(scenes))
+        for (const sid of Object.keys(scenes)) await read(`/groups/${id}/scenes/${sid}`);
+    }
+  }
 
   const devices = resources["/devices"];
   if (Array.isArray(devices)) {

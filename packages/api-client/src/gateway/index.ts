@@ -45,6 +45,7 @@ export * as userparameter from "./endpoints/userparameter.js";
 export * as capabilities from "./endpoints/capabilities.js";
 export * as info from "./endpoints/info.js";
 export { uploadBundles, type GatewayBundleFile, type GatewayBundleUploadResult } from "./upload.js";
+export * as scene from "./endpoints/scene.js";
 export {
   alarmSystemEventSchema,
   gatewayEventSchema,

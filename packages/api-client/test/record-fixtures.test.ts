@@ -93,6 +93,18 @@ describe("record-fixtures: read only", () => {
 });
 
 describe("record-fixtures: what it reads", () => {
+  it("reads each scene of each group, for scene.get", async () => {
+    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    const fixture = await recordFixtures({
+      url,
+      apiKey: FAKE_API_KEY,
+      fetch: plugin.fetch,
+      eventsDuration: 0,
+    });
+    const expected = minimalFixture().resources;
+    expect(fixture.resources["/groups/1/scenes/1"]).toEqual(expected["/groups/1/scenes/1"]);
+  });
+
   it("reads the basic config without a key, every collection, the scenes of each group and each device", async () => {
     // A gateway without alarm systems nor capabilities.
     const base = minimalFixture();

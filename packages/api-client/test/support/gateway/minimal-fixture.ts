@@ -140,7 +140,12 @@ export function minimalFixture(): GatewayFixture {
         },
       },
       "/groups/1/scenes": {
-        "1": { name: "Evening", lights: ["2"] },
+        "1": { name: "Evening", lights: ["2"], transitiontime: 10 },
+      },
+      "/groups/1/scenes/1": {
+        name: "Evening",
+        lights: [{ id: "2", on: true, bri: 77, ct: 366, colormode: "ct", transitiontime: 10 }],
+        state: 0,
       },
       "/devices": [
         "00:21:2e:ff:ff:00:00:01",
