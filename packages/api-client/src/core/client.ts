@@ -153,9 +153,14 @@ function validateParams(
 function fillPath(endpoint: EndpointDefinition, params: Record<string, unknown>) {
   const definitions = endpoint.params as ParamDefinitions;
   // A `:name` that is not a declared path parameter (a MAC in a raw path) stays as written.
-  return endpoint.path.replace(/:([A-Za-z_]\w*)/g, (match, name: string) =>
-    definitions[name]?.in === "path" ? encodeURIComponent(String(params[name])) : match,
-  );
+  return endpoint.path.replace(/:([A-Za-z_]\w*)/g, (match, name: string) => {
+    const definition = definitions[name];
+    if (definition?.in !== "path") return match;
+    const value = String(params[name]);
+    return definition.multiSegment
+      ? value.split("/").map(encodeURIComponent).join("/")
+      : encodeURIComponent(value);
+  });
 }
 
 function buildUrl(

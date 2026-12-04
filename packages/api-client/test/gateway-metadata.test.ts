@@ -28,11 +28,12 @@ const named = (keep: (endpoint: EndpointDefinition) => boolean) =>
     .sort();
 
 describe("gateway endpoint metadata", () => {
-  it("keeps API key creation, the challenge and key revocation out of generated interfaces", () => {
+  it("keeps API key creation, the challenge, key revocation and the backup upload out of generated interfaces", () => {
     expect(named((endpoint) => endpoint.internal === true)).toEqual([
       "config.createApiKey",
       "config.deleteApiKey",
       "config.getChallenge",
+      "config.uploadBackup",
     ]);
   });
 

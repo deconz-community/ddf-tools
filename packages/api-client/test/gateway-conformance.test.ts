@@ -18,7 +18,7 @@ import {
   type CheckedEndpoint,
   type PluginDispatch,
 } from "./support/gateway/plugin-routes.ts";
-import { EXCLUDED_ROUTES, PENDING_ROUTES } from "./support/gateway/route-lists.ts";
+import { EXCLUDED_ROUTES } from "./support/gateway/route-lists.ts";
 
 const pluginDir = resolve(import.meta.dirname, "../../../lib/deconz-rest-plugin");
 const endpointsDir = resolve(import.meta.dirname, "../src/gateway/endpoints");
@@ -31,6 +31,13 @@ const modules = {
   light: gateway.light,
   sensor: gateway.sensor,
   group: gateway.group,
+  device: gateway.device,
+  ddf: gateway.ddf,
+  "alarm-system": gateway.alarmSystem,
+  touchlink: gateway.touchlink,
+  userparameter: gateway.userparameter,
+  capabilities: gateway.capabilities,
+  info: gateway.info,
   scene: gateway.scene,
   rule: gateway.rule,
   schedule: gateway.schedule,
@@ -49,7 +56,7 @@ const endpoints: Array<CheckedEndpoint & { module: string; key: string }> = Obje
   })),
 );
 
-const lists = { excluded: EXCLUDED_ROUTES, pending: PENDING_ROUTES };
+const lists = { excluded: EXCLUDED_ROUTES };
 
 let dispatch: PluginDispatch;
 beforeAll(() => {
@@ -101,20 +108,16 @@ describe("gateway conformance with deconz-rest-plugin", () => {
           "GET /api/*/nowhere": "gone",
           "GET /api/*/lights": "covered",
         },
-        pending: PENDING_ROUTES,
       }),
     ).toEqual([
-      "GET /api/*/lights is covered by light.list but still listed as excluded or pending.",
+      "GET /api/*/lights is covered by light.list but still listed as excluded.",
       "GET /api/*/nowhere is listed but is not a plugin route.",
     ]);
   });
 
-  it("keeps the exclusions documented and the temporary list separate", () => {
+  it("documents every exclusion", () => {
     for (const [route, reason] of Object.entries(EXCLUDED_ROUTES)) {
       expect(reason.length, route).toBeGreaterThan(20);
-    }
-    for (const ticket of Object.values(PENDING_ROUTES)) {
-      expect(["#181", "#182", "#183"]).toContain(ticket);
     }
   });
 

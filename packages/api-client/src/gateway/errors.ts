@@ -83,7 +83,16 @@ function errorItem(value: unknown): DeconzErrorItem {
   };
 }
 
-const segmentsOf = (path: string) => path.split("/").filter(Boolean);
+const decodeSegment = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+/** The decoded segments of a path: the plugin answers with ids as written (`00:11:…`). */
+const segmentsOf = (path: string) => path.split("/").filter(Boolean).map(decodeSegment);
 
 /**
  * The key of one success entry, relative to the request's path: the plugin

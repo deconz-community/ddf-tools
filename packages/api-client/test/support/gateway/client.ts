@@ -6,6 +6,7 @@ import {
 import { createFakePlugin, FAKE_API_KEY, type FakePluginOptions } from "./fake-plugin.ts";
 import { minimalFixture } from "./minimal-fixture.ts";
 import { apiKeyRoutes, gatewayRoutes, type KeyRoutesOptions } from "./routes.ts";
+import { extraPublicRoutes, extraRoutes } from "./extra-routes.ts";
 import { sceneRoutes } from "./scene-routes.ts";
 import { automationRoutes } from "./rule-routes.ts";
 
@@ -31,8 +32,9 @@ export function fakeGateway(options: FakeGatewayOptions = {}) {
       ...gatewayRoutes(),
       ...sceneRoutes(),
       ...automationRoutes(),
+      ...extraRoutes(),
     ],
-    publicRoutes: [...(options.publicRoutes ?? []), ...keys.routes],
+    publicRoutes: [...(options.publicRoutes ?? []), ...keys.routes, ...extraPublicRoutes()],
   });
   // Collected rather than printed: tests that care read them.
   const mismatches: ResponseMismatch[] = [];

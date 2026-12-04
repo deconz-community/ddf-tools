@@ -17,7 +17,19 @@ import type { EndpointDefinition } from "../src/gateway/index.js";
 const url = process.env.DDF_TEST_GATEWAY_URL;
 const apiKey = process.env.DDF_TEST_GATEWAY_API_KEY ?? "";
 
-const reads = [gateway.config, gateway.light, gateway.sensor, gateway.group].flatMap((module) =>
+const reads = [
+  gateway.config,
+  gateway.light,
+  gateway.sensor,
+  gateway.group,
+  gateway.device,
+  gateway.ddf,
+  gateway.alarmSystem,
+  gateway.touchlink,
+  gateway.userparameter,
+  gateway.capabilities,
+  gateway.info,
+].flatMap((module) =>
   Object.values(module as Record<string, EndpointDefinition>).filter(
     (endpoint) => endpoint.method === "GET" && endpoint.response.type === "json",
   ),

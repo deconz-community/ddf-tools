@@ -106,7 +106,11 @@ describe("record-fixtures: what it reads", () => {
   });
 
   it("reads the basic config without a key, every collection, the scenes of each group and each device", async () => {
-    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    // A gateway without alarm systems nor capabilities.
+    const base = minimalFixture();
+    delete base.resources["/alarmsystems"];
+    delete base.resources["/capabilities"];
+    const plugin = createFakePlugin({ fixture: base });
     const { requests, fetch } = recorder(plugin);
     const fixture = await recordFixtures({ url, apiKey: FAKE_API_KEY, fetch, eventsDuration: 0 });
 

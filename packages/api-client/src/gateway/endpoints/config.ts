@@ -351,4 +351,26 @@ export const homebridgeReset = defineEndpoint({
   response: { type: "json", schema: changesSchema },
 });
 
+// de_web_plugin.cpp · fileupload
+export const uploadBackup = defineEndpoint({
+  method: "POST",
+  path: "/api/fileupload",
+  category,
+  destructive: false,
+  internal: true,
+  description:
+    "Upload a backup (`deCONZ.tar.gz`) to the gateway, without an API key; restore it with `import`.",
+  params: {
+    file: {
+      in: "form",
+      schema: z.union([
+        z.instanceof(Blob),
+        z.object({ name: z.string().min(1), content: z.instanceof(Blob) }),
+      ]),
+      description: "The backup file.",
+    },
+  },
+  response: { type: "empty" },
+});
+
 export { exportConfig as export, importConfig as import };

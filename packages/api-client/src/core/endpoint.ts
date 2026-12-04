@@ -36,6 +36,11 @@ export interface ParamDefinition<Schema extends z.ZodType = z.ZodType> extends P
   description: string;
   knownParam?: KnownParam;
   sample?: z.input<Schema> | (() => z.input<Schema>);
+  /**
+   * A `path` parameter that spans several segments (`state/buttonevent`): each
+   * segment is encoded, the `/` between them are sent as they are.
+   */
+  multiSegment?: true;
 }
 
 export type ParamDefinitions = Record<string, ParamDefinition>;
