@@ -42,15 +42,16 @@ ddf-tools gateway api light.setState --param id=3 --body -
 
 Always pass `--json`. stdout carries only data; warnings go to stderr.
 
-| Exit code | Meaning                                                                          | What to do                                                                      |
-| --------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 0         | Success                                                                          | Read stdout.                                                                    |
-| 1         | Generic failure                                                                  | Report the error to the human.                                                  |
-| 2         | Usage: bad flags, validation, ambiguous name, missing `--yes`, read-only refusal | Fix the call, or ask the human (see below).                                     |
-| 3         | Authentication                                                                   | Back to step 2.                                                                 |
-| 4         | Not found                                                                        | Re-check the id with a list command.                                            |
-| 5         | Network or timeout                                                               | Report it; the gateway may be offline.                                          |
-| 6         | Partial success                                                                  | Some changes were applied: report both what succeeded and what failed (`hint`). |
+| Exit code | Meaning                                                                                          | What to do                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| 0         | Success                                                                                          | Read stdout.                                                                    |
+| 1         | Generic failure                                                                                  | Report the error to the human.                                                  |
+| 2         | Usage: bad flags, validation, ambiguous name, missing `--yes`, read-only refusal                 | Fix the call, or ask the human (see below).                                     |
+| 3         | Authentication                                                                                   | Back to step 2.                                                                 |
+| 4         | Not found                                                                                        | Re-check the id with a list command.                                            |
+| 5         | Network or timeout                                                                               | Report it; the gateway may be offline.                                          |
+| 6         | Partial success                                                                                  | Some changes were applied: report both what succeeded and what failed (`hint`). |
+| 7         | Watch condition not met: the `--timeout` or `--count` bound was reached before `--until` matched | Tell the human nothing matching happened; do not guess why.                     |
 
 On failure, stderr holds `{ "error": { kind, code, message, hint } }`. Follow `hint`: it names a concrete next action.
 
@@ -59,9 +60,10 @@ On failure, stderr holds `{ "error": { kind, code, message, hint } }`. Follow `h
 `ddf-tools gateway <module> watch [ids…]` (on `light`, `sensor`, `group`, `alarm-system`) prints a snapshot of the matching resources, then every event the gateway pushes about them. `ddf-tools gateway watch` prints the raw event stream of the whole gateway, with no snapshot. Watching is allowed in read-only mode.
 
 1. Pick the narrowest watch: a module, ids, `--device <mac>` (all resources of one physical device) or `--event added,changed,deleted`. Use `gateway watch` only when you do not know which resource will move.
-2. Always pass `--json` and a bound: `--timeout <duration>` (60s at most) or `--count <n>`. Without one, the command never returns. Add `--merged` to get the full resource after each event instead of the raw diff.
+2. Always pass `--json` and a bound: `--timeout <duration>` (60s at most) or `--count <n>`, even with `--until`. Without one, the command never returns. Add `--merged` to get the full resource after each event instead of the raw diff.
 3. To observe a physical action (a button press, a door opening): start the watch first, then ask the human to act, then read the output. Run the watch in the background if your tools allow it; otherwise tell the human how long the timeout gives them before you start.
 4. Exit code 5 or a snapshot with `"resync": true` means events may have been lost: say so instead of drawing conclusions.
+5. To wait for one specific event (a button press, a door opening), add `--until "<path><op><value>"` to the watch, e.g. `--until "state.buttonevent=1002|2002"`. The path is relative to the event, not the resource, and the snapshot is never tested: to wait for a _state_ (a light being on), run `get` first. Repeat `--until` to require several conditions on the same event. Operators: `=`, `!=`, `<`, `<=`, `>`, `>=`, or a bare path for "field present". Always keep `--timeout`. Exit `0` means the condition was met, and the last line is the event that met it. Exit `7` means the bound was reached first: tell the human nothing matching happened, do not guess why.
 
 ## Resource names
 

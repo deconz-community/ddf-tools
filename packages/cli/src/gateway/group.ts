@@ -1,23 +1,29 @@
 import {
   alarmSystem,
+  alarmSystemEventSchema,
   capabilities,
   config,
   createGatewayClient,
   ddf,
   device,
   group,
+  groupEventSchema,
   info,
   light,
+  lightEventSchema,
   resourcelink,
   rule,
   scene,
   schedule,
+  sceneCalledEventSchema,
   sensor,
+  sensorEventSchema,
   touchlink,
   userparameter,
   type EndpointDefinition,
   type GatewayClient,
 } from "@deconz-community/api-client/gateway";
+import type { z } from "zod";
 import { GATEWAY_HINTS, gatewayOption } from "../auth/gateway";
 import { invocation, type EndpointGroup, type Invocation } from "../generator/group";
 import { ddfUploadCommand } from "./ddf-upload";
@@ -25,6 +31,14 @@ import { normalizeWebsocketUrl, readGatewayProfiles } from "./profiles";
 import { resolveResourceId } from "./resolve";
 import { requireGatewayTarget } from "./target";
 import { gatewayWatchCommand } from "./watch";
+
+/** The events each module's watch prints, by their `r`: a group's include its `scene-called`. */
+const EVENT_SCHEMAS: Record<string, z.ZodType[]> = {
+  lights: [lightEventSchema],
+  sensors: [sensorEventSchema],
+  groups: [groupEventSchema, sceneCalledEventSchema],
+  alarmsystems: [alarmSystemEventSchema],
+};
 
 /**
  * The gateway client of one run: the profile `-g`, the environment or the
@@ -144,6 +158,7 @@ export const gatewayGroup: EndpointGroup = {
           ? event.gid
           : undefined,
     device: ["light", "sensor"],
+    schemas: (r) => EVENT_SCHEMAS[r] ?? [],
     command: (context, addGroupOptions) =>
       addGroupOptions(
         gatewayWatchCommand(context, {

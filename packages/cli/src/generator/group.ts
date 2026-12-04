@@ -123,6 +123,11 @@ export interface WatchSupport {
   subject(event: Record<string, unknown>, r: string): string | undefined;
   /** The modules whose watch takes `--device <mac>`. */
   device: string[];
+  /**
+   * The schemas of the events `<module> watch` prints for the module whose
+   * events are `r`: an `--until` path none of them has gets a warning.
+   */
+  schemas?(r: string): z.ZodType[];
   /** A hand-written command added at the root of the group, such as `<group> watch`. */
   command?(context: CliContext, addGroupOptions: (command: Command) => Command): Command;
 }

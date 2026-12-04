@@ -2,6 +2,7 @@ import { Option, type Command } from "commander";
 import { annotateOption } from "../core/catalogue";
 import { CliError, ExitCode, usageError, type ErrorHints } from "../core/errors";
 import type { CliRuntime } from "../core/runtime";
+import { parseUntil, untilMet, type UntilCondition } from "./until";
 
 /** One websocket message: a recognized event, or anything else as received. */
 export type WatchMessage =
@@ -74,10 +75,16 @@ export function addWatchOptions(command: Command): Command {
   );
   const count = new Option("--count <n>", "Stop after n events, with exit code 0");
   annotateOption(count, { type: "number" });
+  const until = new Option(
+    "--until <expr>",
+    "Stop at the first event that meets path[operator value] (state.buttonevent=1002|2002), with exit code 0; exit code 7 when --timeout or --count comes first. Repeat it to require several conditions",
+  ).argParser((value: string, previous: string[] | undefined) => [...(previous ?? []), value]);
+  annotateOption(until, { type: "string", repeatable: true });
   return command
     .addOption(event)
     .addOption(timeout)
     .addOption(count)
+    .addOption(until)
     .addOption(
       new Option(
         "--reconnect",
@@ -92,6 +99,8 @@ export interface WatchSettings {
   kinds: Set<string> | undefined;
   timeout: number | undefined;
   count: number | undefined;
+  /** The `--until` conditions, all required on the same event; `undefined` without `--until`. */
+  until: UntilCondition[] | undefined;
   reconnect: boolean;
 }
 
@@ -100,10 +109,12 @@ export function watchSettings(command: Command): WatchSettings {
   const event = value("event");
   const timeout = value("timeout");
   const count = value("count");
+  const until = command.getOptionValue("until") as string[] | undefined;
   return {
     kinds: event === undefined ? undefined : parseKinds(event),
     timeout: timeout === undefined ? undefined : parseDuration(timeout, "--timeout"),
     count: count === undefined ? undefined : parseCount(count),
+    until: until?.map(parseUntil),
     reconnect: command.getOptionValue("reconnect") === true,
   };
 }
@@ -143,6 +154,21 @@ function dropped(): CliError {
   });
 }
 
+function untilNotMet(conditions: UntilCondition[], resynced: boolean): CliError {
+  const expressions = conditions.map((condition) => condition.source).join(" and ");
+  return new CliError({
+    exitCode: ExitCode.untilNotMet,
+    kind: "until-not-met",
+    code: "until_not_met",
+    message: `The watch stopped before an event met --until ${expressions}.`,
+    hint:
+      "Run it again with a longer --timeout (or a larger --count), and check that the physical action really happened." +
+      (resynced
+        ? " The websocket was reconnected meanwhile: a matching event may have been lost during the outage."
+        : ""),
+  });
+}
+
 function isWebsocketSetupError(error: unknown) {
   const code = (error as { code?: unknown } | null)?.code;
   return (
@@ -172,21 +198,30 @@ export interface WatchLoop {
   events(signal: AbortSignal): AsyncIterable<WatchMessage>;
   /** Called once the websocket is opening, before any message: reads and prints the snapshot. */
   connected(resync: boolean): Promise<void>;
-  /** Handles one message; `true` when it printed an event, which `--count` counts. */
-  message(message: WatchMessage): boolean;
+  /**
+   * Handles one message. When it printed an event, which `--count` counts,
+   * returns what `--until` tests (the event as received); otherwise `false`.
+   */
+  message(message: WatchMessage): { event: unknown } | false;
 }
 
 /**
  * Runs a watch until `--timeout`, `--count` or Ctrl-C (resolves: exit code 0),
  * or until the websocket closes (throws exit code 5, unless `--reconnect`).
+ * With `--until`, it resolves at the first event that meets the conditions,
+ * and throws exit code 7 when `--timeout` or `--count` comes first.
  */
 export async function runWatch(loop: WatchLoop): Promise<void> {
   const { runtime, settings } = loop;
   const stop = new AbortController();
+  /** Whether `--timeout` or `--count` stopped the watch, rather than Ctrl-C or `--until`. */
+  let bounded = false;
+  const reachBound = () => {
+    if (!stop.signal.aborted) bounded = true;
+    stop.abort();
+  };
   const cancelTimer =
-    settings.timeout === undefined
-      ? undefined
-      : runtime.setTimer(settings.timeout, () => stop.abort());
+    settings.timeout === undefined ? undefined : runtime.setTimer(settings.timeout, reachBound);
   const stopListening = runtime.onInterrupt(() => stop.abort());
   let printed = 0;
   let attempt = 0;
@@ -207,8 +242,11 @@ export async function runWatch(loop: WatchLoop): Promise<void> {
           const next = await pending;
           if (next.done) break;
           delivered = true;
-          if (loop.message(next.value) && settings.count !== undefined) {
-            if (++printed >= settings.count) stop.abort();
+          const shown = loop.message(next.value);
+          if (shown) {
+            printed++;
+            if (settings.until && untilMet(settings.until, shown.event)) stop.abort();
+            else if (settings.count !== undefined && printed >= settings.count) reachBound();
           }
           if (stop.signal.aborted) break;
           pending = iterator.next();
@@ -233,6 +271,7 @@ export async function runWatch(loop: WatchLoop): Promise<void> {
         stop.signal,
       );
     }
+    if (bounded && settings.until) throw untilNotMet(settings.until, !first);
   } finally {
     cancelTimer?.();
     stopListening();

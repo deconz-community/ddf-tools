@@ -338,6 +338,21 @@ ddf-tools gw api light.setState --param id=2 --body -
   (`gw api light.setState --param id=3 --body -`), validated like the generated command. `--raw`
   prints the response as the gateway sent it, before normalization.
 - `auth` creates and revokes API keys: those endpoints are not in the group.
+- `gateway <module> watch [ids…]` (on `light`, `sensor`, `group`, `alarm-system`) prints a
+  snapshot of the resources, then each event about them; `gateway watch` prints the raw stream of
+  the whole gateway. They stop with exit 0 at `--timeout`, after `--count` events or on Ctrl-C.
+- `--until <expr>` stops a watch at the first event that meets a condition, which is then the last
+  line printed (exit 0): `gw sensor watch "Kitchen switch" --until "state.buttonevent=1002|2002"
+  --timeout 60s`. A condition is `path[operator value]`: a dotted path into the event as received
+  (`e`, `r`, `id`, `state.buttonevent`; a number indexes an array), then `=`, `!=`, `<`, `<=`, `>`
+  or `>=` (the last four on numbers only), or the path alone to test that the field is present.
+  `a|b` matches either value, `\|` and `\,` are a literal `|` and `,`; repeat `--until` to require
+  several conditions on the same event. A value is a number, `true`/`false` or `null` as written,
+  otherwise text, and matches only a field of the same type: `id=5` does not match `"id": "5"`.
+  Snapshots, the resource printed by `--merged` and
+  events left out by the filters are never tested. When `--timeout` or `--count` comes first, the
+  command exits 7 with `kind: "until-not-met"`. A malformed condition exits 2 before connecting;
+  on `<module> watch`, a path the module's events do not have gets a warning on stderr.
 
 #### Output, exit codes and errors
 
