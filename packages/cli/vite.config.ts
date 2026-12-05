@@ -1,18 +1,12 @@
 import path, { resolve } from "node:path";
-import { defineConfig, lazyPlugins } from "vite-plus";
-import { VitePluginNode } from "vite-plugin-node";
+import { defineConfig } from "vite-plus";
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: lazyPlugins(() => [
-    // TODO: Do I need this ?
-    VitePluginNode({
-      adapter: "express",
-      appPath: resolve(__dirname, "src/index.ts"),
-    }),
-  ]),
-
   build: {
+    // A build for Node, not the browser: `node:*` modules stay imports
+    // instead of being replaced by empty browser stubs.
+    ssr: resolve(__dirname, "src/index.ts"),
     rollupOptions: {
       external: [
         "@commander-js/extra-typings",
