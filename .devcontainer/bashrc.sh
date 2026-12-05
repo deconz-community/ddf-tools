@@ -31,3 +31,6 @@ PS1='\[\e[0;32m\]\u \[\e[0m\]➜  \[\e[1;34m\]$(__prompt_path) \[\e[0m\]$(__git_
 
 alias ll='ls -al'
 alias t3serve='t3 serve --no-browser --base-dir "$WORKSPACE_HOME/.t3/" --host "$(tailscale ip -4)" --port 3773'
+
+# The CLI of this checkout, built when its sources changed (packages/cli/scripts/start.mjs)
+alias ddf-tools='node "$WORKSPACE_HOME/packages/cli/scripts/start.mjs"'

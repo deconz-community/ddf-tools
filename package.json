@@ -29,6 +29,7 @@
   "type": "module",
   "scripts": {
     "change": "changeset",
+    "cli": "node packages/cli/scripts/start.mjs",
     "version": "changeset version && node scripts/sync-skill-versions.ts",
     "release": "node scripts/check-skills.ts --release && vp run -r build && vp test && vp run -r pack && changeset publish",
     "check:skills": "node scripts/check-skills.ts",
