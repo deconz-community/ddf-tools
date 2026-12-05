@@ -86,11 +86,34 @@ export interface EndpointDefinition<
   response: Response;
 }
 
+/**
+ * The mark `defineEndpoint` puts on every endpoint. `Symbol.for`, so that two
+ * copies of this package loaded side by side recognise each other's endpoints.
+ */
+const ENDPOINT = Symbol.for("@deconz-community/api-client/endpoint");
+
 export function defineEndpoint<
   const Params extends ParamDefinitions,
   const Response extends ResponseDefinition,
 >(definition: EndpointDefinition<Params, Response>): EndpointDefinition<Params, Response> {
-  return definition;
+  // The mark stays out of the type: it is checked only through `isEndpoint`.
+  const marked = { ...definition, [ENDPOINT]: true };
+  return marked;
+}
+
+/**
+ * Whether `value` is an endpoint made by `defineEndpoint`, for code that walks
+ * the modules of `/store` or `/gateway` (which also export schemas and helpers).
+ * The mark is an enumerable symbol property: a spread copy keeps it, and
+ * `Object.keys` and `JSON.stringify` do not show it, but `structuredClone`
+ * drops it.
+ */
+export function isEndpoint(value: unknown): value is EndpointDefinition {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as Record<symbol, unknown>)[ENDPOINT] === true
+  );
 }
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};

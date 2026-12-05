@@ -1,5 +1,9 @@
 import * as gateway from "@deconz-community/api-client/gateway";
-import type { EndpointDefinition, ParamDefinition } from "@deconz-community/api-client/gateway";
+import {
+  isEndpoint,
+  type EndpointDefinition,
+  type ParamDefinition,
+} from "@deconz-community/api-client/gateway";
 
 /** One route of the REST explorer: an endpoint of `/gateway`, named `<module>.<export>`. */
 export interface ExplorerEndpoint {
@@ -7,18 +11,6 @@ export interface ExplorerEndpoint {
   module: string;
   name: string;
   endpoint: EndpointDefinition;
-}
-
-function isEndpoint(value: unknown): value is EndpointDefinition {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "method" in value &&
-    "path" in value &&
-    "params" in value &&
-    "response" in value &&
-    "category" in value
-  );
 }
 
 let cache: ExplorerEndpoint[] | undefined;

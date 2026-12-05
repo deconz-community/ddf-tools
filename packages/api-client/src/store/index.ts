@@ -12,6 +12,7 @@ export type {
   ParamMetadata,
   ResponseDefinition,
 } from "../core/endpoint.js";
+export { isEndpoint } from "../core/endpoint.js";
 export type { RequestOptions, ResponseMismatch } from "../core/client.js";
 export { createStoreClient, type StoreClient, type StoreClientOptions } from "./client.js";
 export * as bundle from "./endpoints/bundle.js";

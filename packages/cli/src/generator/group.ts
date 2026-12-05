@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import {
   ApiError,
+  isEndpoint,
   type EndpointDefinition,
   type HttpMethod,
 } from "@deconz-community/api-client/store";
@@ -142,17 +143,6 @@ export interface HandWrittenCommand {
 }
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-
-function isEndpoint(value: unknown): value is EndpointDefinition {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "method" in value &&
-    "path" in value &&
-    "params" in value &&
-    "response" in value
-  );
-}
 
 /** Form parameters (files) cannot be given on the command line: those endpoints get hand-written commands. */
 function takesFiles(endpoint: EndpointDefinition) {
