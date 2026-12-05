@@ -277,6 +277,13 @@ describe("account registration and verification", () => {
       body,
     });
     expect(untrustedOrigin.status).toBe(403);
+    // A sandboxed iframe or a local file sends the literal "null", which is not a missing Origin.
+    const nullOrigin = await app.request("/v1/auth/register", {
+      method: "POST",
+      headers: { origin: "null", "x-store-request": "1", "content-type": "application/json" },
+      body,
+    });
+    expect(nullOrigin.status).toBe(403);
     const noCustomHeader = await app.request("/v1/auth/register", {
       method: "POST",
       headers: { origin, "content-type": "application/json" },
