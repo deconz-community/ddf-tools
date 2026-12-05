@@ -39,6 +39,7 @@ import {
   secretFieldsOf,
   stdinFlag,
 } from "./secrets";
+import { isRecord } from "../core/record";
 
 /** The client of one command run. */
 export interface GroupClient {
@@ -479,13 +480,9 @@ function isEmptySuccess(error: unknown) {
   );
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** A raw `api` call: each field of an object body is a body parameter; any other body is sent whole. */
 function rawEndpoint(method: HttpMethod, path: string, body: unknown) {
-  if (body !== undefined && !isObject(body)) {
+  if (body !== undefined && !isRecord(body)) {
     return {
       method,
       path,
@@ -549,7 +546,7 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
         bodyFlag === undefined
           ? undefined
           : await parseBody(bodyFlag, bodyReader(runtime), { any: true });
-      const fields = isObject(body) ? body : undefined;
+      const fields = isRecord(body) ? body : undefined;
       const secretHint = () =>
         "Give the body with --body @<file> or --body -, or use the generated command and its --<field>-stdin flag.";
       if (isInlineBody(bodyFlag)) {
@@ -568,7 +565,7 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
       let params: Record<string, unknown>;
       let rawPath = false;
       const method = target.toUpperCase() as HttpMethod;
-      if (METHODS.includes(method) && target === method) {
+      if (METHODS.includes(method)) {
         if (!path?.startsWith("/")) {
           throw usageError(`Give the path after ${method}, starting with "/".`, group.rawPathHelp);
         }

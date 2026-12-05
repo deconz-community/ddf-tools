@@ -26,12 +26,15 @@ export interface FoundGateway {
  * - `ok`: the gateway answers and accepts the API key;
  * - `invalid_api_key`: the gateway answers, but the key is missing or refused;
  * - `bridge_id_mismatch`: only other gateways answer at those addresses;
+ * - `config_failed`: the gateway answers without a key, but the call with the
+ *   key fails otherwise (timeout, unreadable body…), with that `ApiError`;
  * - `unreachable`: no gateway answers.
  */
 export type FindGatewayResult =
   | { code: "ok"; gateway: FoundGateway & { config: z.output<typeof configSchema> } }
   | { code: "invalid_api_key"; gateway: FoundGateway }
   | { code: "bridge_id_mismatch"; gateway: FoundGateway; expected: string }
+  | { code: "config_failed"; gateway: FoundGateway; error: ApiError }
   | { code: "unreachable" };
 
 const DEFAULT_TIMEOUT = 5000;
@@ -101,6 +104,7 @@ export async function findGateway(options: FindGatewayOptions): Promise<FindGate
     ) {
       return { code: "invalid_api_key", gateway: found };
     }
-    return { code: "unreachable" };
+    if (error instanceof ApiError) return { code: "config_failed", gateway: found, error };
+    throw error;
   }
 }

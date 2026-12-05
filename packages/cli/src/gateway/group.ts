@@ -24,12 +24,12 @@ import {
   type GatewayClient,
 } from "@deconz-community/api-client/gateway";
 import type { z } from "zod";
-import { GATEWAY_HINTS, gatewayOption } from "../auth/gateway";
+import { warnResponseMismatch } from "../core/output";
 import { invocation, type EndpointGroup, type Invocation } from "../generator/group";
 import { ddfUploadCommand } from "./ddf-upload";
 import { normalizeWebsocketUrl, readGatewayProfiles } from "./profiles";
 import { resolveResourceId } from "./resolve";
-import { requireGatewayTarget } from "./target";
+import { GATEWAY_HINTS, gatewayOption, requireGatewayTarget } from "./target";
 import { gatewayWatchCommand } from "./watch";
 
 /** The events each module's watch prints, by their `r`: a group's include its `scene-called`. */
@@ -63,10 +63,7 @@ export async function connectGateway({ option, env, fetch, warn, config, WebSock
     fetch,
     ...(websocketUrl ? { websocketUrl } : {}),
     ...(WebSocket ? { WebSocket } : {}),
-    onResponseMismatch: ({ method, url, issues }) =>
-      warn(
-        `the response of ${method} ${url} does not match its schema (${issues.length} difference${issues.length === 1 ? "" : "s"}).`,
-      ),
+    onResponseMismatch: warnResponseMismatch(warn),
   });
 }
 

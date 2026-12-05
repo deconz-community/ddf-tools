@@ -169,7 +169,7 @@ describe("gateway resource names", () => {
     const result = await cli(["gw", "light", "get", "Kitchen", "--json"]);
 
     expect(result.code).toBe(4);
-    expect(result.error().error).toMatchObject({ code: "resource_not_found" });
+    expect(result.error().error).toMatchObject({ kind: "deconz", code: "resource_not_found" });
   });
 
   it("designates a device by its uniqueid, without looking it up", async () => {
@@ -324,6 +324,15 @@ describe("gateway api", () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.json()).toMatchObject({ name: "Ceiling" });
+    expect(calls()).toEqual(["GET /lights/2"]);
+  });
+
+  it("takes the HTTP method in lower case too", async () => {
+    const { cli, calls } = setup();
+
+    const result = await cli(["gw", "api", "get", "/lights/2"]);
+
+    expect(result.code, result.stderr).toBe(0);
     expect(calls()).toEqual(["GET /lights/2"]);
   });
 
@@ -488,6 +497,39 @@ describe("gateway ddf upload", () => {
           file: "broken.ddb",
           success: false,
           error: { code: "invalid_ddf_bundle", message: expect.any(String) },
+        },
+      ],
+    });
+  });
+
+  it("still gives a result per file, code 6, when the gateway stops answering mid-way", async () => {
+    const { network } = setup();
+    const { dir, hash } = await bundles();
+    await writeFile(join(dir, "sensor.ddb"), await ddfBundle({ product: "Sensor" }).bytes());
+    let posts = 0;
+    const fetch = ((input, init) =>
+      new Request(input, init).method === "POST" && ++posts === 2
+        ? Promise.reject(new TypeError("fetch failed"))
+        : network.fetch(input, init)) as typeof globalThis.fetch;
+
+    const result = await runCli(
+      ["gw", "ddf", "upload", "plug.ddb", "sensor.ddb", "broken.ddb", "--json"],
+      { cwd: dir, fetch, env: { DDF_GATEWAY_URL: gwUrl, DDF_GATEWAY_API_KEY: FAKE_API_KEY } },
+    );
+
+    expect(result.code, result.stderr).toBe(6);
+    expect(result.json()).toEqual({
+      results: [
+        { file: "plug.ddb", success: true, id: hash },
+        {
+          file: "sensor.ddb",
+          success: false,
+          error: { code: "request_failed", message: expect.any(String) },
+        },
+        {
+          file: "broken.ddb",
+          success: false,
+          error: { code: "not_sent", message: expect.any(String) },
         },
       ],
     });

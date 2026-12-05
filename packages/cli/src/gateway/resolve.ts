@@ -1,13 +1,10 @@
 import { CliError, ExitCode } from "../core/errors";
+import { isRecord } from "../core/record";
 
 /** A resource a name could designate, as listed in errors. */
 export interface Candidate {
   id: string;
   name: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function candidatesOf(entries: Array<[string, Record<string, unknown>]>): Candidate[] {
@@ -57,7 +54,7 @@ export function resolveResourceId(
   if (partial.length > 1) throw ambiguous(resource, value, candidatesOf(partial));
   throw new CliError({
     exitCode: ExitCode.notFound,
-    kind: "usage",
+    kind: "deconz",
     code: "resource_not_found",
     message: `No ${resource} matches "${value}".`,
     hint: `Give an id, a uniqueid or a name; list them with \`ddf-tools gateway ${module} list\`.`,

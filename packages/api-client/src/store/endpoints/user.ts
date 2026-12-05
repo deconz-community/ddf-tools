@@ -9,12 +9,12 @@ export const get = defineEndpoint({
   path: "/v1/users/:id",
   category,
   destructive: false,
-  description: "Get a store user's public profile.",
+  description: "Get a store account's public profile.",
   params: {
     id: {
       in: "path",
       schema: z.string().min(1),
-      description: "The user's id.",
+      description: "The store account's id.",
       knownParam: "user/id",
       resource: "user",
     },
@@ -27,7 +27,7 @@ export const find = defineEndpoint({
   path: "/v1/users",
   category,
   destructive: false,
-  description: "Find the store user who owns a public signing key.",
+  description: "Find the store account that owns a public signing key.",
   params: {
     public_key: {
       in: "query",

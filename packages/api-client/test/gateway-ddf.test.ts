@@ -80,6 +80,36 @@ describe("uploadBundles", () => {
     expect(results[0]).not.toEqual(results[2]);
   });
 
+  it("keeps earlier results when the gateway stops answering mid-way", async () => {
+    let calls = 0;
+    const { plugin } = fakeGateway();
+    const { client } = fakeGateway({
+      client: {
+        fetch: (input, init) =>
+          ++calls === 2 ? Promise.reject(new TypeError("fetch failed")) : plugin.fetch(input, init),
+      },
+    });
+    const { results } = await uploadBundles(client, [
+      { name: "motion.ddb", content: ddfBundle({ product: "Motion" }) },
+      { name: "keypad.ddb", content: ddfBundle({ product: "Keypad" }) },
+      { name: "plug.ddb", content: ddfBundle({ product: "Plug" }) },
+    ]);
+    expect(calls).toBe(2);
+    expect(results).toEqual([
+      { file: "motion.ddb", success: true, id: expect.stringMatching(sha256) },
+      {
+        file: "keypad.ddb",
+        success: false,
+        error: { code: "request_failed", message: expect.any(String) },
+      },
+      {
+        file: "plug.ddb",
+        success: false,
+        error: { code: "not_sent", message: expect.any(String) },
+      },
+    ]);
+  });
+
   it("still throws when the gateway cannot be reached", async () => {
     const { client } = fakeGateway({
       client: {

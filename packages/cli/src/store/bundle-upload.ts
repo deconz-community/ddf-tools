@@ -1,14 +1,16 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { StoreClient, StoreUploadState } from "@deconz-community/api-client/store";
+import {
+  STORE_UPLOAD_STATES,
+  type StoreClient,
+  type StoreUploadState,
+} from "@deconz-community/api-client/store";
 import { Command, Option } from "commander";
 import { annotateCommand } from "../core/catalogue";
 import { assertWritable, resolveOutputFormat, type CliContext } from "../core/context";
 import { rethrowWithHints, type ErrorHints } from "../core/errors";
 import { writeNotice, writeResult } from "../core/output";
 import { collectBundleFiles, publishBundles, publishFailure, type PublishResult } from "./publish";
-
-const STATES = ["alpha", "beta", "stable"] as const satisfies StoreUploadState[];
 
 /** What `store bundle upload` needs from the store group. */
 export interface BundleUploadOptions {
@@ -42,7 +44,7 @@ export function bundleUploadCommand(context: CliContext, options: BundleUploadOp
         "--state <state>",
         "The bundle state to publish at; beta and stable require a contributor",
       )
-        .choices(STATES)
+        .choices(STORE_UPLOAD_STATES)
         .default("alpha"),
     );
   command.addHelpText(

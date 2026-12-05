@@ -8,7 +8,7 @@ import {
   type FindGatewayResult,
 } from "@deconz-community/api-client/gateway";
 import { Option } from "commander";
-import { CliError, ExitCode, usageError, type ErrorHints } from "../core/errors";
+import { CliError, ExitCode, usageError } from "../core/errors";
 import { writeNotice, writeResult, writeWarning } from "../core/output";
 import { canPrompt, readStdinSecret, type CliRuntime } from "../core/runtime";
 import {
@@ -20,7 +20,13 @@ import {
   updateGatewayProfiles,
   type GatewayProfiles,
 } from "../gateway/profiles";
-import { GATEWAY_LOGIN_ADVICE, resolveGatewayTarget, type GatewayTarget } from "../gateway/target";
+import {
+  GATEWAY_HINTS,
+  GATEWAY_LOGIN_ADVICE,
+  gatewayOption,
+  resolveGatewayTarget,
+  type GatewayTarget,
+} from "../gateway/target";
 import type { AuthCall, AuthTarget } from "./command";
 
 /**
@@ -44,19 +50,6 @@ const UNLOCK_DURATION = 60_000;
 
 const UNLOCK_INSTRUCTION =
   "Unlock the gateway: in Phoscon, open Gateway › Advanced and click “Authenticate app”.";
-
-export const GATEWAY_HINTS: ErrorHints = {
-  auth: `The gateway refused the API key: ${GATEWAY_LOGIN_ADVICE}.`,
-  network: "Check the gateway's URL and that deCONZ is running, then retry.",
-};
-
-/** `-g, --gateway <profile>`, at the root and on the `auth` verbs. */
-export function gatewayOption() {
-  return new Option(
-    "-g, --gateway <profile>",
-    "The gateway profile (default: DDF_GATEWAY_URL + DDF_GATEWAY_API_KEY, then DDF_GATEWAY, then the default profile)",
-  );
-}
 
 const quiet = () => {};
 
@@ -419,6 +412,14 @@ function diagnosisError(result: FindGatewayResult, url: string, refused: string)
         message: `${url} is the gateway ${result.gateway.bridgeId}, not ${result.expected}.`,
         hint: "If the gateway moved, log in again with its new address: `ddf-tools auth login --url <url>`.",
       });
+    case "config_failed":
+      return new CliError({
+        exitCode: result.error.kind === "network" ? ExitCode.network : ExitCode.failure,
+        kind: result.error.kind,
+        code: "config_failed",
+        message: `The gateway at ${url} answers, but reading its configuration with the API key failed: ${result.error.message}`,
+        hint: GATEWAY_HINTS.network!,
+      });
     default:
       return new CliError({
         exitCode: ExitCode.network,
@@ -542,6 +543,13 @@ async function switchProfile({ context, format, option }: AuthCall) {
   else writeNotice(runtime, `Default gateway profile: ${name}.`);
 }
 
+/** Why a key cannot be revoked, by diagnosis. */
+const revokeObstacle = {
+  unreachable: "gateway unreachable",
+  bridge_id_mismatch: "another gateway answers at that address",
+  config_failed: "the gateway's configuration could not be read",
+} as const;
+
 /** Revokes the profile's key on its gateway; `false`, with a warning, when that fails. */
 async function revoke(runtime: CliRuntime, target: GatewayTarget): Promise<boolean> {
   const manual = "Revoke the key in Phoscon (Gateway › Advanced › Authenticated apps) if needed.";
@@ -559,7 +567,7 @@ async function revoke(runtime: CliRuntime, target: GatewayTarget): Promise<boole
   if (result.code !== "ok") {
     writeWarning(
       runtime,
-      `the key could not be revoked (${result.code === "unreachable" ? "gateway unreachable" : "another gateway answers at that address"}); the profile is removed locally only. ${manual}`,
+      `the key could not be revoked (${revokeObstacle[result.code]}); the profile is removed locally only. ${manual}`,
     );
     return false;
   }
@@ -621,7 +629,8 @@ async function logout({ context, format, option }: AuthCall) {
   }
 }
 
-async function printToken({ context, format, option }: AuthCall) {
+/** `auth token` for a gateway: prints the profile's API key. */
+async function printApiKey({ context, format, option }: AuthCall) {
   const { runtime } = context;
   const target = resolveGatewayTarget({
     profile: option<string>("gateway"),
@@ -675,6 +684,6 @@ export const gatewayAuthTarget: AuthTarget = {
     ],
     token: () => [gatewayOption()],
   },
-  verbs: { login, list, status, switch: switchProfile, logout, token: printToken },
+  verbs: { login, list, status, switch: switchProfile, logout, token: printApiKey },
   hints: GATEWAY_HINTS,
 };

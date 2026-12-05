@@ -57,7 +57,7 @@ const found = await findGateway({
   bridgeId: "00212EFFFF012345",
 });
 if (found.code === "ok") console.log(found.gateway.config.name, found.gateway.uri);
-else console.log(found.code); // "invalid_api_key", "bridge_id_mismatch" or "unreachable"
+else console.log(found.code); // "invalid_api_key", "bridge_id_mismatch", "config_failed" or "unreachable"
 ```
 
 ## Gateway
@@ -78,7 +78,7 @@ for await (const message of gw.events()) if (message.valid) console.log(message.
 - Hue-style answers are normalized: the successes of a write are merged into one object, keyed relative to the request (`{ on: true }`). Pass `{ raw: true }` as the third argument of `request` for the body as received.
 - Failures throw an `ApiError` (ADR 0001). A gateway error has `kind: "deconz"`, a `code` from `DECONZ_ERROR_CODES` (`resource_not_available`…), and the error's `type`, `address` and `description` in `details`, also when the Hue or Echo mode turned the status into a 200. A write that partly failed throws too, with the applied changes in `error.partial`.
 - A response field the schemas do not know is kept, and reported to `onResponseMismatch` (a `console.warn` by default).
-- `findGateway({ uris, apiKey, bridgeId })` diagnoses a gateway without throwing: `ok`, `invalid_api_key`, `bridge_id_mismatch` or `unreachable`.
+- `findGateway({ uris, apiKey, bridgeId })` diagnoses a gateway without throwing: `ok`, `invalid_api_key`, `bridge_id_mismatch`, `config_failed` (the gateway answers but the call with the key fails, with its `ApiError`) or `unreachable`.
 - `discoverPhoscon()` asks the Phoscon service which gateways run behind your public address; `discoverSsdp()` (from `/gateway/node`) searches the LAN.
 - `uploadBundles(gw, files)` uploads DDF bundles one request per file and returns one result per file (`success`, then `id` or `error.code`), without throwing for a refused file. `ddf.getBundle` returns the bundle as a `Blob`.
 - `device` (the plugin's « unstable » API) names a device by its uniqueid (`00:11:22:33:44:55:66:77`). Arming or disarming an alarm system requires `code0`.

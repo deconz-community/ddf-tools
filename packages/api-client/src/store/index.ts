@@ -23,6 +23,7 @@ export * as token from "./endpoints/token.js";
 export * as user from "./endpoints/user.js";
 export * as uuid from "./endpoints/uuid.js";
 export {
+  STORE_UPLOAD_STATES,
   uploadBundles,
   type StoreBundleFile,
   type StoreBundleUploadFileResult,

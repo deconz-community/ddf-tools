@@ -9,7 +9,7 @@ import {
   sign,
 } from "@deconz-community/ddf-bundler";
 import { createValidator } from "@deconz-community/ddf-validator";
-import type { StoreUploadState } from "@deconz-community/api-client/store";
+import { STORE_UPLOAD_STATES, type StoreUploadState } from "@deconz-community/api-client/store";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { Command } from "commander";
 import glob from "fast-glob";
@@ -33,11 +33,8 @@ import { publishBundles, publishFailure, type PublishResult } from "./store/publ
 import { resolveStoreTarget } from "./store/target";
 import { DEFAULT_STORE_URL } from "./store/url";
 
-const STATES = ["alpha", "beta", "stable"] as const satisfies StoreUploadState[];
 /** Bundles built at once. */
 const CONCURRENCY = 8;
-/** Bundles sent per upload request. */
-const UPLOAD_BATCH_SIZE = 10;
 
 interface BundleOptions {
   generic?: string;
@@ -205,13 +202,13 @@ export function bundleCommand(context: CliContext): Command {
     )
     .option(
       "--state <state>",
-      `The state to upload the bundles at (${STATES.join(", ")})`,
+      `The state to upload the bundles at (${STORE_UPLOAD_STATES.join(", ")})`,
       "alpha",
     );
   addRemovedOption(command, "--store-token <token>", STORE_TOKEN_REMOVED);
   addRemovedOption(command, "--store-bundle-status <status>", {
     message: "--store-bundle-status was renamed --state in 2.0.0.",
-    hint: `Use --state <${STATES.join("|")}>.`,
+    hint: `Use --state <${STORE_UPLOAD_STATES.join("|")}>.`,
   });
   addReadOnlyOption(command);
   command
@@ -239,10 +236,10 @@ export function bundleCommand(context: CliContext): Command {
           "missing_target",
         );
       }
-      if (!(STATES as readonly string[]).includes(options.state)) {
+      if (!(STORE_UPLOAD_STATES as readonly string[]).includes(options.state)) {
         throw usageError(
           `Unknown state "${options.state}".`,
-          `Use one of: ${STATES.join(", ")}.`,
+          `Use one of: ${STORE_UPLOAD_STATES.join(", ")}.`,
           "invalid_state",
         );
       }
@@ -415,7 +412,6 @@ export function bundleCommand(context: CliContext): Command {
               load: async () => encoded,
             })),
             state,
-            { batchSize: UPLOAD_BATCH_SIZE },
           );
         } finally {
           progress.stop();

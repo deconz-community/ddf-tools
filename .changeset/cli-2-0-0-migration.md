@@ -26,4 +26,4 @@
 
 A removed command or option exits 2 with a hint that names its replacement.
 
-New in 2.0.0: the `store` group (bundles, accounts, tokens, `store api`), the `gateway` group (alias `gw`: every endpoint of the deCONZ REST API, `gateway api`, `gateway ddf upload`), `auth` for gateway profiles and store accounts, `settings`, `watch` with `--until`, `--read-only`, `--help --json`, and the `ddf-tools`, `ddf-tools-store` and `ddf-tools-gateway` agent skills, installed from this repository.
+New in 2.0.0: the `store` group (bundles, store accounts, DDF UUIDs, `store api`; `auth login --store` issues the store token), the `gateway` group (alias `gw`: every endpoint of the deCONZ REST API, `gateway api`, `gateway ddf upload`), `auth` for gateway profiles and store accounts, `settings`, `watch` with `--until`, `--read-only`, `--help --json`, and the `ddf-tools`, `ddf-tools-store` and `ddf-tools-gateway` agent skills, installed from this repository.

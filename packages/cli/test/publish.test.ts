@@ -42,19 +42,19 @@ function sources(count: number): BundleSource[] {
 }
 
 describe("publishBundles", () => {
-  it("sends batches and gives one result per file, in order, with its download URL", async () => {
+  it("gives one result per file, in order, with its download URL", async () => {
     const { client, calls } = fakeStore(accepted);
 
-    const results = await publishBundles(client, sources(5), "alpha", { batchSize: 2 });
+    const results = await publishBundles(client, sources(3), "alpha");
 
-    expect(calls).toEqual([["0.ddb", "1.ddb"], ["2.ddb", "3.ddb"], ["4.ddb"]]);
+    expect(calls).toEqual([["0.ddb", "1.ddb", "2.ddb"]]);
     expect(results[0]).toEqual({
       file: "dir/0.ddb",
       success: true,
       id: "id-0.ddb",
       url: "http://store.test/v1/bundles/id-0.ddb/download",
     });
-    expect(results.map(({ file }) => file)).toEqual(sources(5).map(({ file }) => file));
+    expect(results.map(({ file }) => file)).toEqual(sources(3).map(({ file }) => file));
   });
 
   it("reports a file that cannot be read without sending it", async () => {
@@ -94,16 +94,20 @@ describe("publishBundles", () => {
       call === 1 ? accepted(names) : new TypeError("fetch failed"),
     );
 
-    const results = await publishBundles(client, sources(5), "alpha", { batchSize: 2 });
+    const results = await publishBundles(client, sources(250), "alpha");
 
     expect(calls).toHaveLength(2);
-    expect(results.map((entry) => entry.success)).toEqual([true, true, false, false, false]);
-    expect(results[2]).toMatchObject({
-      file: "dir/2.ddb",
+    expect(results.filter((entry) => entry.success)).toHaveLength(100);
+    expect(results[100]).toMatchObject({
+      file: "dir/100.ddb",
       success: false,
       error: { code: "request_failed" },
     });
-    expect(results[4]).toMatchObject({ success: false, error: { code: "not_sent" } });
+    expect(results[249]).toMatchObject({
+      file: "dir/249.ddb",
+      success: false,
+      error: { code: "not_sent" },
+    });
   });
 });
 
