@@ -54,7 +54,7 @@ export function resolveResourceId(
   if (partial.length > 1) throw ambiguous(resource, value, candidatesOf(partial));
   throw new CliError({
     exitCode: ExitCode.notFound,
-    kind: "deconz",
+    kind: "usage",
     code: "resource_not_found",
     message: `No ${resource} matches "${value}".`,
     hint: `Give an id, a uniqueid or a name; list them with \`ddf-tools gateway ${module} list\`.`,

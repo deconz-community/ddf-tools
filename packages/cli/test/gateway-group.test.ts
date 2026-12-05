@@ -169,7 +169,7 @@ describe("gateway resource names", () => {
     const result = await cli(["gw", "light", "get", "Kitchen", "--json"]);
 
     expect(result.code).toBe(4);
-    expect(result.error().error).toMatchObject({ kind: "deconz", code: "resource_not_found" });
+    expect(result.error().error).toMatchObject({ kind: "usage", code: "resource_not_found" });
   });
 
   it("designates a device by its uniqueid, without looking it up", async () => {

@@ -157,7 +157,7 @@ export function moduleWatchCommand(
           if (targets.size === 0) {
             throw new CliError({
               exitCode: ExitCode.notFound,
-              kind: "deconz",
+              kind: "usage",
               code: "resource_not_found",
               message: `No ${resource} belongs to the device ${mac}.`,
               hint: `Give the MAC address its uniqueids start with; list them with \`ddf-tools ${group.name} ${module} list\`.`,
