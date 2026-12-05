@@ -8,6 +8,7 @@ import type {
   ParamLocation,
 } from "./endpoint.js";
 import { ApiError } from "./error.js";
+import { encodePathSegment } from "./path.js";
 
 /** A response that does not match its endpoint's schema. The data is returned anyway. */
 export interface ResponseMismatch {
@@ -158,8 +159,8 @@ function fillPath(endpoint: EndpointDefinition, params: Record<string, unknown>)
     if (definition?.in !== "path") return match;
     const value = String(params[name]);
     return definition.multiSegment
-      ? value.split("/").map(encodeURIComponent).join("/")
-      : encodeURIComponent(value);
+      ? value.split("/").map(encodePathSegment).join("/")
+      : encodePathSegment(value);
   });
 }
 

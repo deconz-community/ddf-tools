@@ -116,9 +116,7 @@ describe("device endpoints", () => {
       item: "cap/color/ct/min",
     });
     expect(
-      url.endsWith(
-        "/devices/00%3A15%3A8d%3A00%3A00%3A00%3A00%3A03-01-0406/cap/color/ct/min/introspect",
-      ),
+      url.endsWith("/devices/00:15:8d:00:00:00:00:03-01-0406/cap/color/ct/min/introspect"),
     ).toBe(true);
   });
 

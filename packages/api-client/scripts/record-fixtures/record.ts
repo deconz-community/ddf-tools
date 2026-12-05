@@ -2,6 +2,7 @@
  * Reads everything a fixture holds from a real gateway. Only `GET` requests are
  * sent: every call goes through `readOnlyFetch`.
  */
+import { encodePathSegment } from "../../src/core/path.ts";
 import type { GatewayFixture, RecordedEvent } from "../../test/support/gateway/fixture.ts";
 
 /** The `Accept` header of every read; the gateway client sends the same by default. */
@@ -156,10 +157,10 @@ export async function recordFixtures(options: RecordOptions): Promise<GatewayFix
   };
 }
 
-/** Encodes each segment of a path, keeping `/` and a trailing query string. */
+/** Encodes each segment of a path as the client does, keeping `/` and a trailing query string. */
 function encodePath(path: string) {
   const [pathname = "", query] = path.split("?");
-  const encoded = pathname.split("/").map(encodeURIComponent).join("/");
+  const encoded = pathname.split("/").map(encodePathSegment).join("/");
   return query === undefined ? encoded : `${encoded}?${query}`;
 }
 

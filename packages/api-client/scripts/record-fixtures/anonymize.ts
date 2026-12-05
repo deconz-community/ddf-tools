@@ -68,6 +68,7 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
   const apiKeys = new Set(secrets.apiKeys.filter(Boolean));
   const userNames = new Map<string, string>();
   const bridgeIds = new Set<string>();
+  const uuids = new Set<string>();
   const ips = new Set(secrets.hosts.filter((host) => IPV4.test(host)));
 
   const config = fixture.resources["/config"];
@@ -82,6 +83,10 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
   for (const source of [fixture.basicConfig, config]) {
     if (isObject(source) && typeof source.bridgeid === "string" && source.bridgeid) {
       bridgeIds.add(source.bridgeid.toLowerCase());
+    }
+    // The gateway's UPnP UUID identifies it as surely as its bridge ID.
+    if (isObject(source) && typeof source.uuid === "string" && source.uuid) {
+      uuids.add(source.uuid.toLowerCase());
     }
   }
   (function collectIps(value: unknown, key: string) {
@@ -105,13 +110,15 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
     placeholders.get(
       "ieee",
       real.toLowerCase(),
-      (n) => `${real.slice(0, 8).toLowerCase()}:${counterBytes(n, 5)}`,
+      // Nothing of the real address is kept, not even the manufacturer prefix.
+      (n) => counterBytes(n, 8),
     );
   const mac = (real: string) =>
     placeholders.get(
       "mac",
       real.toLowerCase(),
-      (n) => `${real.slice(0, 8).toLowerCase()}:${counterBytes(n, 3)}`,
+      // A locally administered address: `02` cannot be a manufacturer prefix.
+      (n) => `02:00:00:${counterBytes(n, 3)}`,
     );
   // The bridge ID is the coordinator's IEEE address without separators.
   const bridgeId = (real: string) => {
@@ -123,6 +130,12 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
       n.toString(16).toUpperCase().padStart(real.length, "0"),
     );
   const ip = (real: string) => placeholders.get("ip", real, placeholderIp);
+  const uuid = (real: string) =>
+    placeholders.get(
+      "uuid",
+      real.toLowerCase(),
+      (n) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
+    );
 
   const sortedByLength = (values: Iterable<string>) =>
     [...values].sort((a, b) => b.length - a.length);
@@ -131,6 +144,9 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
     : undefined;
   const bridgePattern = bridgeIds.size
     ? new RegExp(sortedByLength(bridgeIds).map(escapeRegExp).join("|"), "gi")
+    : undefined;
+  const uuidPattern = uuids.size
+    ? new RegExp([...uuids].map(escapeRegExp).join("|"), "gi")
     : undefined;
   const ipPattern = ips.size
     ? new RegExp(`(?<![\\d.])(?:${sortedByLength(ips).map(escapeRegExp).join("|")})(?![\\d.])`, "g")
@@ -141,6 +157,7 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
     if (keyPattern) result = result.replace(keyPattern, apiKey);
     if (bridgePattern)
       result = result.replace(bridgePattern, (real) => keepCase(real, bridgeId(real)));
+    if (uuidPattern) result = result.replace(uuidPattern, (real) => keepCase(real, uuid(real)));
     result = result.replace(IEEE, ieee).replace(MAC, mac);
     if (ipPattern) result = result.replace(ipPattern, ip);
     return result;
@@ -157,11 +174,17 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
     }
     if (key === "homebridgepin") return value.replace(/\d/g, "0");
     if (key === "name" && path.at(-3) === "whitelist") return userNames.get(value) ?? value;
+    // The gateway's name, chosen by its owner: Phoscon's default instead.
+    if (key === "name" && path.length === 2 && path[0] === "/config") return "Phoscon-GW";
     return undefined;
   }
 
+  // The Zigbee network's PAN ID identifies it: numbered like the other placeholders.
+  const panId = (real: number) => Number(placeholders.get("panid", String(real), String));
+
   function walk(value: unknown, path: string[] = []): unknown {
     if (typeof value === "string") return personal(path, value) ?? text(value);
+    if (typeof value === "number" && path.at(-1) === "panid") return panId(value);
     if (Array.isArray(value)) return value.map((item) => walk(item, path));
     if (!isObject(value)) return value;
     const result: Record<string, unknown> = {};
@@ -176,7 +199,8 @@ export function anonymizeFixture(fixture: GatewayFixture, secrets: FixtureSecret
       ...structuredClone(fixture.meta),
       unavailable: walk(fixture.meta.unavailable) as Record<string, number>,
     },
-    basicConfig: walk(fixture.basicConfig) as Record<string, unknown>,
+    // Walked as the `/config` it is a part of.
+    basicConfig: walk(fixture.basicConfig, ["/config"]) as Record<string, unknown>,
     resources: walk(fixture.resources) as Record<string, unknown>,
     events: fixture.events.map((event) => ({ at: event.at, message: walk(event.message) })),
   };

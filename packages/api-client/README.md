@@ -43,7 +43,7 @@ unset DDF_KEY
 
 - It only sends `GET` requests: `GET /api/config` without a key, then the config and every resource (lights, sensors, groups, the scenes of each group and each of those scenes, devices, DDF descriptors, alarm systems, rules, schedules, resource links, user parameters, capabilities, time zones), with `Accept: application/vnd.ddel.v1.1`. Then it records websocket events for `--events-duration` seconds (180 by default, `0` to skip). Trigger a few events during that time (switch a light, press a button, open a door sensor, recall a scene).
 - The API key is read from stdin only. Passing it as an argument is refused.
-- The output is anonymized before it is written, the same way on every run: bridge ID, MACs, IPs, API keys, whitelist user names, `uniqueid`s (the manufacturer prefix is kept), the daylight sensor location and the Wi-Fi name. Resource names are kept, so check them before committing.
+- The output is anonymized before it is written, the same way on every run: bridge ID, MACs, IPs, API keys, whitelist user names, `uniqueid`s (manufacturer prefix included), the daylight sensor location, the Wi-Fi name, the gateway name, UUID and Zigbee PAN ID. Resource names are kept, so check them before committing.
 - It writes `meta.json` (firmware and plugin versions, `Accept` header, paths the gateway did not have), `resources.json` and `events.json` to `test/support/fixtures/gateway/` (`--out <dir>` to change it). `--websocket-url <url>` overrides the websocket URL deduced from `--url` and `/config`.
 - Record again when the `lib/deconz-rest-plugin` submodule moves to a new version.
 
