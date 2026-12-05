@@ -81,6 +81,21 @@ describe("findGateway", () => {
     expect(result).toEqual({ code: "unreachable" });
   });
 
+  it("config_failed: the gateway answers without a key, but the keyed call fails", async () => {
+    const { fetch: gateway } = network();
+    const fetch = (async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname === `/api/${FAKE_API_KEY}/config`) return new Response("{ not json");
+      return gateway(input, init);
+    }) as typeof globalThis.fetch;
+    const result = await findGateway({ uris: [reachable], apiKey: FAKE_API_KEY, fetch });
+    expect(result).toMatchObject({
+      code: "config_failed",
+      gateway: { uri: reachable, bridgeId: MINIMAL_BRIDGE_ID },
+      error: { name: "ApiError", kind: "parse" },
+    });
+  });
+
   it("never throws an ApiError for these outcomes", async () => {
     const { fetch } = network();
     for (const options of [

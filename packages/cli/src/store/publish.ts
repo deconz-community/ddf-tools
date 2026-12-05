@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
-  ApiError,
   bundle,
   uploadBundles,
   type StoreClient,
@@ -10,16 +9,13 @@ import {
 import glob from "fast-glob";
 import { CliError, ExitCode, usageError } from "../core/errors";
 
-/** The store accepts at most this many files per upload request. */
-const BATCH_SIZE = 100;
-
 /** A bundle to publish. */
 export interface BundleSource {
   /** How the file is reported in the results: the path as given, or a bundle name. */
   file: string;
   /** The file name sent to the store. */
   name: string;
-  /** Reads the bundle, once its batch is sent. */
+  /** Reads the bundle. */
   load(): Promise<Blob>;
 }
 
@@ -33,84 +29,48 @@ function messageOf(error: unknown) {
 }
 
 /**
- * Publishes bundles in batches, through `uploadBundles`, and gives one result
- * per source, in order, each success with its download URL.
+ * Publishes bundles through `uploadBundles` and gives one result per source,
+ * in order, each success with its download URL.
  *
- * A file that cannot be read, or that the store refuses, fails on its own. A
- * failed request (network, authentication…) throws as long as nothing has been
- * published; after that, it fails the files of its batch and the files not sent
- * yet (`not_sent`), so the caller still reports what was published.
+ * A file that cannot be read fails on its own (`read_failed`) and is not sent.
+ * The rest is `uploadBundles`: a failed first request throws, a later one fails
+ * the files of its batch (`request_failed`) and the files not sent (`not_sent`).
  */
 export async function publishBundles(
   client: StoreClient,
   sources: BundleSource[],
   state: StoreUploadState,
-  options: { batchSize?: number } = {},
 ): Promise<PublishResult[]> {
-  const batchSize = options.batchSize ?? BATCH_SIZE;
-  const results: PublishResult[] = [];
-  let published = false;
-  for (let offset = 0; offset < sources.length; offset += batchSize) {
-    const batch = sources.slice(offset, offset + batchSize);
-    const loaded: Array<PublishResult | { source: BundleSource; content: Blob }> = [];
-    for (const source of batch) {
-      try {
-        loaded.push({ source, content: await source.load() });
-      } catch (error) {
-        loaded.push({
-          file: source.file,
-          success: false,
-          error: { code: "read_failed", message: messageOf(error) },
-        });
-      }
+  const loaded: Array<PublishResult | { source: BundleSource; content: Blob }> = [];
+  for (const source of sources) {
+    try {
+      loaded.push({ source, content: await source.load() });
+    } catch (error) {
+      loaded.push({
+        file: source.file,
+        success: false,
+        error: { code: "read_failed", message: messageOf(error) },
+      });
     }
-    const sendable = loaded.filter((entry) => "source" in entry);
-    let answers: PublishResult[] = [];
-    if (sendable.length > 0) {
-      try {
-        const response = await uploadBundles(
+  }
+  const sendable = loaded.filter((entry) => "source" in entry);
+  const { results } =
+    sendable.length === 0
+      ? { results: [] }
+      : await uploadBundles(
           client,
           sendable.map(({ source, content }) => ({ name: source.name, content })),
           state,
         );
-        answers = response.results.map((result, index) => {
-          const file = sendable[index]!.source.file;
-          return result.success
-            ? {
-                file,
-                success: true,
-                id: result.id,
-                url: client.url(bundle.download, { id: result.id }),
-              }
-            : {
-                file,
-                success: false,
-                error: { code: result.error.code, message: result.error.message },
-              };
-        });
-        published = true;
-      } catch (error) {
-        if (!published) throw error;
-        const code = (error instanceof ApiError && error.code) || "request_failed";
-        answers = sendable.map(({ source }) => ({
-          file: source.file,
-          success: false,
-          error: { code, message: messageOf(error) },
-        }));
-        results.push(...merge(loaded, answers));
-        for (const source of sources.slice(offset + batchSize)) {
-          results.push({
-            file: source.file,
-            success: false,
-            error: { code: "not_sent", message: "Not sent after a failed request." },
-          });
-        }
-        return results;
-      }
-    }
-    results.push(...merge(loaded, answers));
-  }
-  return results;
+  let next = 0;
+  return loaded.map((entry): PublishResult => {
+    if (!("source" in entry)) return entry;
+    const result = results[next++]!;
+    const file = entry.source.file;
+    return result.success
+      ? { file, success: true, id: result.id, url: client.url(bundle.download, { id: result.id }) }
+      : { file, success: false, error: { code: result.error.code, message: result.error.message } };
+  });
 }
 
 /**
@@ -128,15 +88,6 @@ export function publishFailure(results: PublishResult[]): CliError | undefined {
     message: `${failed} of ${results.length} bundle${results.length === 1 ? "" : "s"} not uploaded.`,
     hint: "Each file's error is in the results; a bundle already on the store fails with bundle_hash_already_exists.",
   });
-}
-
-/** The batch's results in source order: read failures as they are, the store's answers in between. */
-function merge(
-  loaded: Array<PublishResult | { source: BundleSource; content: Blob }>,
-  answers: PublishResult[],
-): PublishResult[] {
-  let next = 0;
-  return loaded.map((entry) => ("source" in entry ? answers[next++]! : entry));
 }
 
 /** A bundle file found on disk: as reported, and where it is. */

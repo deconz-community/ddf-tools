@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createApiClient, type BaseClientOptions } from "../core/client.js";
 import { defineEndpoint } from "../core/endpoint.js";
-import { ApiError } from "../core/error.js";
+import { ApiError, httpError } from "../core/error.js";
 
 /** The Phoscon discovery service, where gateways announce themselves. */
 export const PHOSCON_DISCOVERY_URL = "https://phoscon.de/discover";
@@ -58,16 +58,7 @@ export async function discoverPhoscon(
     {
       prepare: () => ({ credentials: "omit" }),
       async toError(response, { method, url }) {
-        const text = await response.text();
-        return new ApiError({
-          kind: "http",
-          message:
-            `${method} ${url} failed with HTTP ${response.status} ${response.statusText}`.trim(),
-          status: response.status,
-          details: text.slice(0, 500) || undefined,
-          method,
-          url,
-        });
+        return httpError(response, await response.text(), { method, url });
       },
     },
   );

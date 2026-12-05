@@ -92,13 +92,13 @@
         {
           "name": "get",
           "command": "ddf-tools store user get",
-          "description": "Get a store user's public profile.",
+          "description": "Get a store account's public profile.",
           "destructive": false
         },
         {
           "name": "find",
           "command": "ddf-tools store user find",
-          "description": "Find the store user who owns a public signing key.",
+          "description": "Find the store account that owns a public signing key.",
           "destructive": false
         }
       ]

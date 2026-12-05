@@ -109,7 +109,7 @@ describe("store publishing endpoints", () => {
     ).toMatchObject({ ddf_uuid: ddfUuid });
     expectTypeOf<
       Extract<(typeof second.results)[number], { success: false }>["error"]["code"]
-    >().toEqualTypeOf<StoreUploadErrorCode>();
+    >().toEqualTypeOf<StoreUploadErrorCode | "request_failed" | "not_sent">();
   });
 
   it("signs a bundle as beta, then deprecates it and clears the deprecation", async () => {
@@ -172,6 +172,53 @@ describe("store publishing endpoints", () => {
     expect(requests).toHaveLength(3);
     expect(results).toHaveLength(201);
     expect(results[200]!.file).toBe("bundle-200.ddb");
+  });
+
+  it("keeps the results of sent batches when a later request fails", async () => {
+    let call = 0;
+    const { fetch } = recordingFetch(async (request) => {
+      if (++call === 2) throw new TypeError("fetch failed");
+      const form = await request.formData();
+      return Response.json({
+        results: form
+          .getAll("files")
+          .map((file) => ({ file: (file as File).name, success: true, id: "bundle" })),
+      });
+    });
+    const client = createStoreClient({ baseUrl: storeUrl, token: "store-token", fetch });
+
+    const { results } = await uploadBundles(
+      client,
+      Array.from({ length: 201 }, (_, index) => ({
+        name: `bundle-${index}.ddb`,
+        content: new Blob(["bundle"]),
+      })),
+    );
+
+    expect(call).toBe(2);
+    expect(results).toHaveLength(201);
+    expect(results[99]).toEqual({ file: "bundle-99.ddb", success: true, id: "bundle" });
+    expect(results[100]).toEqual({
+      file: "bundle-100.ddb",
+      success: false,
+      error: { code: "request_failed", message: expect.any(String) },
+    });
+    expect(results[200]).toEqual({
+      file: "bundle-200.ddb",
+      success: false,
+      error: { code: "not_sent", message: expect.any(String) },
+    });
+  });
+
+  it("throws when the first request fails, as nothing was uploaded", async () => {
+    const { fetch } = recordingFetch(() => {
+      throw new TypeError("fetch failed");
+    });
+    const client = createStoreClient({ baseUrl: storeUrl, token: "store-token", fetch });
+
+    await expect(
+      uploadBundles(client, [{ name: "one.ddb", content: new Blob(["bundle"]) }]),
+    ).rejects.toMatchObject({ kind: "network" });
   });
 
   it("returns no result and sends nothing for an empty list", async () => {

@@ -43,7 +43,10 @@ const VERBS: Record<AuthVerb, { description: string; writes?: string }> = {
   status: { description: "Check the saved credentials online." },
   switch: { description: "Change the default profile or account." },
   logout: { description: "Remove saved credentials.", writes: "sign out" },
-  token: { description: "Print the secret on stdout." },
+  token: {
+    description:
+      "Print the secret on stdout: the gateway API key, or with --store the store token.",
+  },
 };
 
 function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[]): Command {

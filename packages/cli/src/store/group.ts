@@ -12,6 +12,7 @@ import {
 } from "@deconz-community/api-client/store";
 import { Option } from "commander";
 import type { ErrorHints } from "../core/errors";
+import { warnResponseMismatch } from "../core/output";
 import { invocation, type EndpointGroup, type Invocation } from "../generator/group";
 import { readStoreAccounts } from "./accounts";
 import { bundleUploadCommand } from "./bundle-upload";
@@ -42,10 +43,7 @@ export function openStoreClient(options: {
   const { warn, ...rest } = options;
   return createStoreClient({
     ...rest,
-    onResponseMismatch: ({ method, url, issues }) =>
-      warn(
-        `the response of ${method} ${url} does not match its schema (${issues.length} difference${issues.length === 1 ? "" : "s"}).`,
-      ),
+    onResponseMismatch: warnResponseMismatch(warn),
   });
 }
 

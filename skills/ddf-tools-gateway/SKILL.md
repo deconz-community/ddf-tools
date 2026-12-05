@@ -5,7 +5,7 @@ metadata:
   min-cli-version: "2.0.0"
 ---
 
-Every gateway operation goes through `ddf-tools gateway <module> <command>` (alias `gw`). The CLI is the source of truth: discover commands from its catalogue rather than from memory. Saved gateway profiles (`auth list`, `switch`, `logout`, `token`) live in the `ddf-tools` skill.
+Every gateway operation goes through `ddf-tools gateway <module> <command>` (alias `gw`). The CLI is the source of truth: discover commands from its catalogue rather than from memory. Saved gateway profiles (`auth list`, `switch`, `logout`, and `token`, which prints the API key) live in the `ddf-tools` skill.
 
 ## 1. Check the CLI
 

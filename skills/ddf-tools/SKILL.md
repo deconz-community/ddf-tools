@@ -48,7 +48,7 @@ Gateway profiles are managed without a flag: one profile per deCONZ gateway, one
 - `ddf-tools auth login`: the human runs it, because it searches the network, asks for the Phoscon password or waits for them to click “Authenticate app” in Phoscon. Without a terminal it needs `--url`; `--name` names the profile.
 - `ddf-tools auth switch -g <profile>`: changes the default gateway. Ask first: it affects the human's later commands too.
 - `ddf-tools auth logout -g <profile>`: revokes the API key on the gateway and forgets the profile (`--local-only` keeps the key on the gateway). Run it only after explicit confirmation.
-- `ddf-tools auth token -g <profile>`: prints a secret. Use it only when the human asks for it, and keep its output out of your reply.
+- `ddf-tools auth token -g <profile>`: prints the profile's API key, a secret. Use it only when the human asks for it, and keep its output out of your reply.
 
 `DDF_GATEWAY_URL` with `DDF_GATEWAY_API_KEY`, or `DDF_GATEWAY` (a profile name), win over the default profile; `auth switch` and `auth logout` then refuse to act on that gateway.
 
@@ -59,7 +59,7 @@ Store accounts are managed with `--store`: one account per store URL, one of the
 - `ddf-tools auth login --store`: the human runs it, because it asks for an email and a password. `--token-stdin` imports an existing store token instead.
 - `ddf-tools auth switch --store --url <url>`: changes the default account. Ask first: it affects the human's later commands too.
 - `ddf-tools auth logout --store`: forgets the saved account, locally only; it prints the token to revoke in the store's web interface. Run it only after explicit confirmation.
-- `ddf-tools auth token --store`: prints a secret. Use it only when the human asks for it, and keep its output out of your reply.
+- `ddf-tools auth token --store`: prints the store token, a secret. Use it only when the human asks for it, and keep its output out of your reply.
 
 `DDF_STORE_URL` and `DDF_STORE_TOKEN` win over the saved accounts (the usual setup in CI); `auth switch` and `auth logout` then refuse to act on that store.
 

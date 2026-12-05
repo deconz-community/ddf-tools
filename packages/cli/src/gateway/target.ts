@@ -1,10 +1,24 @@
-import { CliError, ExitCode, usageError } from "../core/errors";
+import { Option } from "commander";
+import { CliError, ExitCode, usageError, type ErrorHints } from "../core/errors";
 import type { CliRuntime } from "../core/runtime";
 import { normalizeGatewayUrl, type GatewayProfile, type GatewayProfiles } from "./profiles";
 
 /** How to get a gateway API key, for hints and messages. */
 export const GATEWAY_LOGIN_ADVICE =
   "log in with `ddf-tools auth login`, or set DDF_GATEWAY_URL and DDF_GATEWAY_API_KEY";
+
+export const GATEWAY_HINTS: ErrorHints = {
+  auth: `The gateway refused the API key: ${GATEWAY_LOGIN_ADVICE}.`,
+  network: "Check the gateway's URL and that deCONZ is running, then retry.",
+};
+
+/** `-g, --gateway <profile>`, at the root and on the `auth` verbs. */
+export function gatewayOption() {
+  return new Option(
+    "-g, --gateway <profile>",
+    "The gateway profile (default: DDF_GATEWAY_URL + DDF_GATEWAY_API_KEY, then DDF_GATEWAY, then the default profile)",
+  );
+}
 
 /**
  * What chose the gateway: `-g, --gateway`, `DDF_GATEWAY`, the

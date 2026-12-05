@@ -1,4 +1,4 @@
-import { ApiError } from "../core/error.js";
+import { ApiError, httpError } from "../core/error.js";
 
 /**
  * The error types of `rest_api.h` (`ERR_*`), by number. `ApiError.code` holds
@@ -207,13 +207,5 @@ export async function gatewayError(response: Response, context: InterpretContext
       throw error;
     }
   }
-  return new ApiError({
-    kind: "http",
-    message:
-      `${context.method} ${context.url} failed with HTTP ${response.status} ${response.statusText}`.trim(),
-    status: response.status,
-    details: text.slice(0, 500) || undefined,
-    method: context.method,
-    url: context.url,
-  });
+  return httpError(response, text, context);
 }

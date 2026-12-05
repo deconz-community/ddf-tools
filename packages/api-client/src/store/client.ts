@@ -1,5 +1,5 @@
 import { createApiClient, type ApiClient, type BaseClientOptions } from "../core/client.js";
-import { ApiError } from "../core/error.js";
+import { ApiError, httpError } from "../core/error.js";
 
 export interface StoreClientOptions extends BaseClientOptions {
   /** The store's root URL, without `/v1` (for example `https://ddf.cryonet.io`). */
@@ -48,15 +48,7 @@ export function createStoreClient(options: StoreClientOptions): StoreClient {
           url,
         });
       }
-      return new ApiError({
-        kind: "http",
-        message:
-          `${method} ${url} failed with HTTP ${response.status} ${response.statusText}`.trim(),
-        status: response.status,
-        details: text.slice(0, 500) || undefined,
-        method,
-        url,
-      });
+      return httpError(response, text, { method, url });
     },
   });
 }

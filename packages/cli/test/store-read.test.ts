@@ -79,7 +79,7 @@ describe("store group, anonymous reads", () => {
     );
   });
 
-  it("gets a store user by id and finds one by public key", async () => {
+  it("gets a store account's public profile by id and finds one by public key", async () => {
     const { fetch, store } = inMemoryStore();
     const env = { DDF_STORE_URL: storeUrl };
     const [{ publicKey }] = store.client

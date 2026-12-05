@@ -1,6 +1,6 @@
 ---
 name: ddf-tools-store
-description: Use the ddf-tools CLI against the DDF store. Use to search, inspect, download, publish, sign or deprecate DDF bundles, generate DDF UUIDs, look up store users or the store account, or when the user mentions the DDF store or publishing a bundle.
+description: Use the ddf-tools CLI against the DDF store. Use to search, inspect, download, publish, sign or deprecate DDF bundles, generate DDF UUIDs, look up store accounts (yours or the owner of a signing key), or when the user mentions the DDF store or publishing a bundle.
 metadata:
   min-cli-version: "2.0.0"
 ---

@@ -16,12 +16,9 @@ import {
   writeLine,
   type WatchMessage,
 } from "./watch";
+import { isRecord } from "../core/record";
 
 type Item = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Item {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** What the generator knows about a module that has events. */
 export interface WatchedModule {
@@ -160,7 +157,7 @@ export function moduleWatchCommand(
           if (targets.size === 0) {
             throw new CliError({
               exitCode: ExitCode.notFound,
-              kind: "usage",
+              kind: "deconz",
               code: "resource_not_found",
               message: `No ${resource} belongs to the device ${mac}.`,
               hint: `Give the MAC address its uniqueids start with; list them with \`ddf-tools ${group.name} ${module} list\`.`,

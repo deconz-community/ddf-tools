@@ -48,3 +48,23 @@ export class ApiError extends Error {
     this.url = init.url;
   }
 }
+
+/**
+ * The `http` `ApiError` for a non-2xx response the API does not describe,
+ * with the start of its body as `details`.
+ */
+export function httpError(
+  response: Response,
+  text: string,
+  request: { method: string; url: string },
+): ApiError {
+  return new ApiError({
+    kind: "http",
+    message:
+      `${request.method} ${request.url} failed with HTTP ${response.status} ${response.statusText}`.trim(),
+    status: response.status,
+    details: text.slice(0, 500) || undefined,
+    method: request.method,
+    url: request.url,
+  });
+}

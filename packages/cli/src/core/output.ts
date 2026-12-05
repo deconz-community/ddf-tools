@@ -1,16 +1,14 @@
+import type { ResponseMismatch } from "@deconz-community/api-client/gateway";
 import type { OutputFormat } from "./config";
 import type { Failure } from "./errors";
 import { colorEnabled, type CliRuntime } from "./runtime";
+import { isRecord } from "./record";
 
 const DEFAULT_COLUMNS = ["id", "name", "type"];
 
 const bold = (text: string, color: boolean) => (color ? `\u001B[1m${text}\u001B[22m` : text);
 const red = (text: string, color: boolean) => (color ? `\u001B[31m${text}\u001B[39m` : text);
 const dim = (text: string, color: boolean) => (color ? `\u001B[2m${text}\u001B[22m` : text);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function scalar(value: unknown): string {
   if (value === undefined) return "";
@@ -146,4 +144,12 @@ export function writeNotice(runtime: CliRuntime, message: string) {
 /** A warning for the human, on stderr. */
 export function writeWarning(runtime: CliRuntime, message: string) {
   writeNotice(runtime, `Warning: ${message}`);
+}
+
+/** The `onResponseMismatch` of a CLI client: one warning per response that does not match its schema. */
+export function warnResponseMismatch(warn: (message: string) => void) {
+  return ({ method, url, issues }: ResponseMismatch) =>
+    warn(
+      `the response of ${method} ${url} does not match its schema (${issues.length} difference${issues.length === 1 ? "" : "s"}).`,
+    );
 }
