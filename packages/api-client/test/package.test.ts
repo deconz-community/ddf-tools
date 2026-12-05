@@ -34,9 +34,10 @@ describe("package manifest", () => {
     expect(manifest.main).toBeUndefined();
   });
 
-  it("keeps zod as a runtime dependency and stays private until its 1.0.0", () => {
+  it("keeps zod as its only runtime dependency and publishes publicly", () => {
     expect(manifest.dependencies).toEqual({ zod: expect.stringMatching(/^\^4\./) });
-    expect(manifest).toMatchObject({ private: true, version: "0.0.0" });
+    expect(manifest.private).toBeUndefined();
+    expect(manifest.publishConfig).toEqual({ access: "public" });
   });
 });
 

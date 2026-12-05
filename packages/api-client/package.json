@@ -1,15 +1,18 @@
 {
   "name": "@deconz-community/api-client",
   "version": "0.0.0",
-  "private": true,
   "description": "Typed clients for the DDF store and deCONZ gateway APIs",
   "keywords": [
+    "api-client",
     "bundle",
     "conbee",
     "ddb",
     "ddf",
     "deconz",
-    "drezden"
+    "drezden",
+    "gateway",
+    "phoscon",
+    "rest-api"
   ],
   "homepage": "https://github.com/deconz-community/ddf-tools/tree/main/packages/api-client",
   "bugs": {
@@ -55,6 +58,9 @@
       "import": "./dist/gateway/node.js"
     },
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "pack": "vp pack",

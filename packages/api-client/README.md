@@ -2,6 +2,64 @@
 
 Typed clients for the DDF store and deCONZ gateway APIs.
 
+## Installation
+
+```sh
+npm install @deconz-community/api-client
+```
+
+ES modules only, for Node.js 22 and later and browsers. `zod` is the only dependency.
+
+## Entries
+
+| Import                                      | Contents                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `@deconz-community/api-client/store`        | `createStoreClient` and the DDF store endpoints (`bundle`, `account`, `token`, `health`…)  |
+| `@deconz-community/api-client/gateway`      | `createGatewayClient`, the deCONZ REST endpoints, `findGateway`, events; no `node:` module |
+| `@deconz-community/api-client/gateway/node` | Everything in `/gateway`, plus `discoverSsdp()` for LAN discovery, which needs Node        |
+
+Each endpoint is a value passed to `request`: its parameters and its response are typed and checked with zod.
+
+```ts
+import { ApiError, bundle, createStoreClient } from "@deconz-community/api-client/store";
+
+const store = createStoreClient({
+  baseUrl: "https://ddf.cryonet.io",
+  token: process.env.DDF_STORE_TOKEN,
+});
+
+try {
+  const { items, total_count } = await store.request(bundle.search, { product: "STARKVIND" });
+  console.log(
+    total_count,
+    items.map((item) => item.id),
+  );
+} catch (error) {
+  if (!(error instanceof ApiError)) throw error;
+  console.error(error.kind, error.code, error.status, error.message);
+}
+```
+
+## Errors
+
+Every failure throws an `ApiError`, the same class from every entry (ADR 0001). `kind` tells where it comes from: `network` (no response: unreachable host, timeout, abort), `http` (a non-2xx response the API does not describe), `store` (an error reported by the store, with its `code`, such as `bundle_hash_already_exists`), `deconz` (an error reported by a gateway) or `parse` (parameters rejected before sending, or a body that could not be read). It also carries `status`, `details`, `method`, `url` and, for a gateway write that partly failed, `partial`.
+
+## Finding a gateway
+
+`findGateway` diagnoses a gateway without throwing. It tries every address in parallel, reads the bridge ID without a key, then checks the key:
+
+```ts
+import { findGateway } from "@deconz-community/api-client/gateway";
+
+const found = await findGateway({
+  uris: ["http://192.168.1.10:80"],
+  apiKey: "0123456789",
+  bridgeId: "00212EFFFF012345",
+});
+if (found.code === "ok") console.log(found.gateway.config.name, found.gateway.uri);
+else console.log(found.code); // "invalid_api_key", "bridge_id_mismatch" or "unreachable"
+```
+
 ## Gateway
 
 `@deconz-community/api-client/gateway` runs on Node.js 22 and later and in browsers (`fetch`, `WebSocket`, `crypto.subtle`). `@deconz-community/api-client/gateway/node` adds SSDP discovery, which needs Node.
