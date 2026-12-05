@@ -6,19 +6,19 @@ The toolbox is online at <https://deconz-community.github.io/ddf-tools/>.
 
 ## Packages
 
-| Path                                                     | Package                                                           | Description                                                             |
-| -------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`apps/toolbox`](apps/toolbox)                           | —                                                                 | Web app: bundle editor, store browser and upload, gateway management    |
-| [`apps/store`](apps/store)                               | —                                                                 | DDF store service: accounts, bundle uploads, signatures (Hono + SQLite) |
-| [`packages/cli`](packages/cli)                           | [`@deconz-community/cli`](packages/cli)                           | `ddf-tools` command: validate, bundle, sign and upload DDFs             |
-| [`packages/validator`](packages/validator)               | [`@deconz-community/ddf-validator`](packages/validator)           | Zod schemas to validate DDF files                                       |
-| [`packages/bundler`](packages/bundler)                   | [`@deconz-community/ddf-bundler`](packages/bundler)               | Read, write and sign DDF bundles (`.ddb`); documents the bundle format  |
-| [`packages/store-api-client`](packages/store-api-client) | [`@deconz-community/store-api-client`](packages/store-api-client) | Typed client for the store API                                          |
-| [`packages/vscode-extension`](packages/vscode-extension) | not published                                                     | VS Code web extension to open `.ddb` files (work in progress)           |
+| Path                                                     | Package                                                 | Description                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`apps/toolbox`](apps/toolbox)                           | —                                                       | Web app: bundle editor, store browser and upload, gateway management    |
+| [`apps/store`](apps/store)                               | —                                                       | DDF store service: accounts, bundle uploads, signatures (Hono + SQLite) |
+| [`packages/cli`](packages/cli)                           | [`@deconz-community/cli`](packages/cli)                 | `ddf-tools` command: validate, bundle, sign and upload DDFs             |
+| [`packages/validator`](packages/validator)               | [`@deconz-community/ddf-validator`](packages/validator) | Zod schemas to validate DDF files                                       |
+| [`packages/bundler`](packages/bundler)                   | [`@deconz-community/ddf-bundler`](packages/bundler)     | Read, write and sign DDF bundles (`.ddb`); documents the bundle format  |
+| [`packages/api-client`](packages/api-client)             | [`@deconz-community/api-client`](packages/api-client)   | Typed clients for the store and deCONZ gateway APIs                     |
+| [`packages/vscode-extension`](packages/vscode-extension) | not published                                           | VS Code web extension to open `.ddb` files (work in progress)           |
 
 ## Agent skills
 
-The `skills/` directory holds [Agent Skills](https://agentskills.io) that teach a coding agent to use the `ddf-tools` CLI: `ddf-tools` (DDF files, store accounts, settings) and `ddf-tools-store` (everything under `ddf-tools store`). Each skill names the oldest CLI it needs (`metadata.min-cli-version`); the agent compares it with `ddf-tools --version` and offers an update when needed.
+The `skills/` directory holds [Agent Skills](https://agentskills.io) that teach a coding agent to use the `ddf-tools` CLI: `ddf-tools` (DDF files, store accounts, gateway profiles, settings), `ddf-tools-store` (everything under `ddf-tools store`) and `ddf-tools-gateway` (everything under `ddf-tools gateway`). Each skill names the oldest CLI it needs (`metadata.min-cli-version`); the agent compares it with `ddf-tools --version` and offers an update when needed.
 
 In Claude Code, add this repository as a plugin marketplace, then install the `ddf-tools` plugin:
 

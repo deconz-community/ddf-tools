@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
@@ -80,6 +80,20 @@ function ddfTools(args: string[], stdin = "", env: Record<string, string> = {}) 
 }
 
 describe("built ddf-tools binary", { timeout: 30_000 }, () => {
+  it("exits quietly when the reader closes stdout early (ddf-tools --help | head)", async () => {
+    const child = spawn(process.execPath, [binary, "--help", "--json"], {
+      env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, ".config") },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    // The reader is gone before the CLI writes anything: every write fails with EPIPE.
+    child.stdout.destroy();
+    let stderr = "";
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    const code = await new Promise<number | null>((done) => child.on("close", done));
+
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+  });
+
   it("exits 0 with only the data on stdout", async () => {
     const result = await ddfTools(["store", "health", "get", "--json", "-s", storeUrl]);
 
