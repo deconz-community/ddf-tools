@@ -13,6 +13,7 @@ _Avoid_: Bridge, host, deCONZ server
 **API key**:
 The secret a gateway issues to a client, which grants full access to that gateway's REST API.
 _Avoid_: Username, token, password
+_Note_: the CLI command `auth token` is a generic name for "print the saved secret": with `-g <profile>` it prints an API key, with `--store` a store token.
 
 **Gateway profile**:
 A gateway saved on the user's machine under a chosen name, together with the API key to reach it; one profile is the default. A gateway is identified by its bridge ID, so it has at most one profile.
@@ -43,6 +44,10 @@ _Avoid_: Status, channel, `state` (on a gateway, that is a resource's current va
 **Store account**:
 A user's identity on a store, which owns the store tokens issued on its behalf. The user's machine saves at most one store account per store URL; one is the default.
 _Avoid_: Store user, store login, store profile
+
+**Public user**:
+Another store account as the store shows it to everyone: its user name, public key and whether it is a contributor, without any secret.
+_Avoid_: Store user, profile
 
 **Store token**:
 A bearer secret that authenticates a client to the store on behalf of a store account.
