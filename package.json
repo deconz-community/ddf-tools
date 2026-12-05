@@ -29,7 +29,9 @@
   "type": "module",
   "scripts": {
     "change": "changeset",
-    "release": "vp run -r build && vp test && vp run -r pack && changeset publish",
+    "version": "changeset version && node scripts/sync-skill-versions.ts",
+    "release": "node scripts/check-skills.ts --release && vp run -r build && vp test && vp run -r pack && changeset publish",
+    "check:skills": "node scripts/check-skills.ts",
     "taze": "taze",
     "build:toolbox": "pnpm --dir apps/toolbox run build",
     "dev:store": "pnpm --dir apps/store run dev",

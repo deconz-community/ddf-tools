@@ -1,0 +1,82 @@
+{
+  "name": "@deconz-community/api-client",
+  "version": "0.0.0",
+  "description": "Typed clients for the DDF store and deCONZ gateway APIs",
+  "keywords": [
+    "api-client",
+    "bundle",
+    "conbee",
+    "ddb",
+    "ddf",
+    "deconz",
+    "drezden",
+    "gateway",
+    "phoscon",
+    "rest-api"
+  ],
+  "homepage": "https://github.com/deconz-community/ddf-tools/tree/main/packages/api-client",
+  "bugs": {
+    "url": "https://github.com/deconz-community/ddf-tools/issues/"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Zehir",
+    "email": "zehir@zorim.fr",
+    "url": "https://github.com/Zehir"
+  },
+  "maintainers": [
+    {
+      "name": "Zehir",
+      "email": "zehir@zorim.fr",
+      "url": "https://github.com/Zehir"
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deconz-community/ddf-tools.git"
+  },
+  "funding": {
+    "type": "individual",
+    "url": "https://github.com/sponsors/Zehir"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./gateway": {
+      "types": "./dist/gateway.d.ts",
+      "import": "./dist/gateway.js"
+    },
+    "./gateway/node": {
+      "types": "./dist/gateway/node.d.ts",
+      "import": "./dist/gateway/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "pack": "vp pack",
+    "test": "vp test run",
+    "record-fixtures": "node scripts/record-fixtures.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.18.0"
+}

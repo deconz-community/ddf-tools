@@ -2,12 +2,19 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import glob from "fast-glob";
 import { describe, expect, it } from "vite-plus/test";
+import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 
 import { createValidator } from "../index";
 
 // DDF files come from the deconz-rest-plugin git submodule at the repo root.
 const devicesRoot = resolve(import.meta.dirname, "../../../lib/deconz-rest-plugin/devices");
+
+/** A readable message for a failed file: the Zod issues one per line, or the error itself. */
+function describeError(error: unknown): string {
+  if (!(error instanceof ZodError)) return String(error);
+  return fromZodError(error, { prefixSeparator: "\n    ", issueSeparator: "\n    " }).message;
+}
 
 describe("parse", async () => {
   const genericFiles = await glob("generic/**/*.json", { cwd: devicesRoot, absolute: true });
@@ -42,14 +49,7 @@ describe("parse", async () => {
         const result = validator.loadGeneric(file.data);
         expect(result).toBeTruthy();
       } catch (error) {
-        expect.unreachable(
-          `${
-            fromZodError(error, {
-              prefixSeparator: "\n    ",
-              issueSeparator: "\n    ",
-            }).message
-          }`,
-        );
+        expect.unreachable(describeError(error));
       }
     });
   });
@@ -63,14 +63,7 @@ describe("parse", async () => {
         const result = validator.validate(decoded);
         expect(result).toBeDefined();
       } catch (error) {
-        expect.unreachable(
-          `${
-            fromZodError(error, {
-              prefixSeparator: "\n    ",
-              issueSeparator: "\n    ",
-            }).message
-          }`,
-        );
+        expect.unreachable(describeError(error));
       }
     });
   });

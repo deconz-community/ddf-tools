@@ -75,6 +75,7 @@ export const appMachine = setup({
         spawn("discoveryMachine", {
           id: "discovery",
           systemId: "discovery",
+          input: {},
         }),
       store: ({ spawn }) =>
         spawn("storeMachine", {

@@ -26,13 +26,13 @@ export default defineConfig({
         __dirname,
         "../../packages/validator/index.ts",
       ),
-      "@deconz-community/rest-client": path.resolve(
+      "@deconz-community/api-client/store": path.resolve(
         __dirname,
-        "../../packages/rest-client/index.ts",
+        "../../packages/api-client/src/store/index.ts",
       ),
-      "@deconz-community/store-api-client": path.resolve(
+      "@deconz-community/api-client/gateway": path.resolve(
         __dirname,
-        "../../packages/store-api-client/index.ts",
+        "../../packages/api-client/src/gateway/index.ts",
       ),
       "~/": `${path.resolve(__dirname, "src")}/`,
     },

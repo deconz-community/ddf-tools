@@ -1,24 +1,20 @@
 import { reactive } from "vue";
-import type { CreatedStoreApiToken, StoreApiToken } from "@deconz-community/store-api-client";
-
-export interface TokenApi {
-  listTokens(): Promise<StoreApiToken[]>;
-  createToken(name: string): Promise<CreatedStoreApiToken>;
-  revokeToken(id: string): Promise<void>;
-}
+import { token } from "@deconz-community/api-client/store";
+import type { StoreClient, StoreToken } from "./store-api";
 
 export interface TokenManagerState {
-  tokens: StoreApiToken[];
+  tokens: StoreToken[];
   revealedSecret?: { name: string; secret: string };
   error: string;
 }
 
-export function createTokenManager(api: TokenApi) {
+/** Store tokens of the signed-in account, managed from a browser session. */
+export function createTokenManager(client: StoreClient) {
   const state = reactive<TokenManagerState>({ tokens: [], error: "" });
 
   async function refresh() {
     try {
-      state.tokens = await api.listTokens();
+      state.tokens = (await client.request(token.list)).items;
     } catch {
       state.error = "The tokens could not be loaded.";
     }
@@ -31,9 +27,9 @@ export function createTokenManager(api: TokenApi) {
       return;
     }
     try {
-      const { secret, ...token } = await api.createToken(trimmed);
+      const { secret, ...created } = await client.request(token.create, { name: trimmed });
       state.error = "";
-      state.revealedSecret = { name: token.name, secret };
+      state.revealedSecret = { name: created.name, secret };
       await refresh();
     } catch {
       state.error = "The token could not be created.";
@@ -42,7 +38,7 @@ export function createTokenManager(api: TokenApi) {
 
   async function revoke(id: string) {
     try {
-      await api.revokeToken(id);
+      await client.request(token.delete, { id });
       state.error = "";
       await refresh();
     } catch {

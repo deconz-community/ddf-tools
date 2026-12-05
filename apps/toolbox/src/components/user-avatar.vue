@@ -22,10 +22,8 @@ watch(
 
 const src = computed(() => {
   const key = props.userId;
-  if (key && !failed.value && store.api) {
-    const url = store.api.avatarUrl(key);
-    return props.version === undefined ? url : `${url}?v=${props.version}`;
-  }
+  const url = key && !failed.value ? store.userAvatarUrl(key) : undefined;
+  if (url) return props.version === undefined ? url : `${url}?v=${props.version}`;
   return retroAvatar(key ?? "");
 });
 </script>

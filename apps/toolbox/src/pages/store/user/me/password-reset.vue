@@ -3,6 +3,7 @@ import { useRouteQuery } from "@vueuse/router";
 import { reactive } from "vue";
 import { useVuelidate } from "@vuelidate/core";
 import { helpers, maxLength, minLength, required, sameAs } from "@vuelidate/validators";
+import { auth } from "@deconz-community/api-client/store";
 import { toastError } from "~/lib/handleError";
 
 const store = useStore();
@@ -64,8 +65,11 @@ async function updatePassword() {
   loading.value = true;
 
   try {
-    if (!store.api) throw new Error("Store account service is unavailable.");
-    await store.api.confirmPasswordReset(queryToken.value, state.password);
+    if (!store.client) throw new Error("Store account service is unavailable.");
+    await store.client.request(auth.confirmPasswordReset, {
+      token: queryToken.value,
+      password: state.password,
+    });
     toast.success("Password updated, you can now log in with your new password.");
     clear();
   } catch (error) {

@@ -2,6 +2,7 @@
 import { useVuelidate } from "@vuelidate/core";
 import { email, helpers, maxLength, minLength, required, sameAs } from "@vuelidate/validators";
 import { useRouteQuery } from "@vueuse/router";
+import { auth } from "@deconz-community/api-client/store";
 import { toastError } from "~/lib/handleError";
 
 const store = useStore();
@@ -73,8 +74,8 @@ async function register() {
   loading.value = true;
 
   try {
-    if (!store.api) throw new Error("Store account service is unavailable.");
-    const result = await store.api.register({
+    if (!store.client) throw new Error("Store account service is unavailable.");
+    const result = await store.client.request(auth.register, {
       email: state.email,
       password: state.password,
       username: state.username,
@@ -95,8 +96,8 @@ async function register() {
 async function validateEmail() {
   try {
     if (!queryToken.value) return toast.error("Invalid token");
-    if (!store.api) throw new Error("Store account service is unavailable.");
-    await store.api.verifyEmail(queryToken.value);
+    if (!store.client) throw new Error("Store account service is unavailable.");
+    await store.client.request(auth.verifyEmail, { token: queryToken.value });
     router.push("/");
     toast.success("Email verified");
   } catch (error) {

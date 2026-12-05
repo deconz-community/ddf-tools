@@ -2,18 +2,22 @@
   "compilerOptions": {
     "target": "ESNext",
     "jsx": "preserve",
-    "lib": ["DOM", "ESNext"],
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
       "@deconz-community/ddf-bundler": ["../../packages/bundler/index.ts"],
       "@deconz-community/ddf-validator": ["../../packages/validator/index.ts"],
-      "@deconz-community/rest-client": ["../../packages/rest-client/index.ts"],
-      "@deconz-community/store-api-client": ["../../packages/store-api-client/index.ts"],
+      "@deconz-community/api-client/store": ["../../packages/api-client/src/store/index.ts"],
+      "@deconz-community/api-client/gateway": ["../../packages/api-client/src/gateway/index.ts"],
       "~/*": ["./src/*"]
     },
     "resolveJsonModule": true,
+    // The tests import the api-client fake gateway from its sources, as the CLI tests do.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "types": [
+      "node",
       "vitest",
       "vite/client",
       "vite-plugin-vue-layouts/client",

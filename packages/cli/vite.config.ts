@@ -37,7 +37,19 @@ export default defineConfig({
     alias: {
       "@deconz-community/ddf-bundler": path.resolve(__dirname, "../bundler/index.ts"),
       "@deconz-community/ddf-validator": path.resolve(__dirname, "../validator/index.ts"),
-      "@deconz-community/store-api-client": path.resolve(__dirname, "../store-api-client/index.ts"),
+      "@deconz-community/api-client/store": path.resolve(
+        __dirname,
+        "../api-client/src/store/index.ts",
+      ),
+      // Before `/gateway`: the first alias that matches wins.
+      "@deconz-community/api-client/gateway/node": path.resolve(
+        __dirname,
+        "../api-client/src/gateway/node/index.ts",
+      ),
+      "@deconz-community/api-client/gateway": path.resolve(
+        __dirname,
+        "../api-client/src/gateway/index.ts",
+      ),
       "~/": `${path.resolve(__dirname, "src")}/`,
     },
   },

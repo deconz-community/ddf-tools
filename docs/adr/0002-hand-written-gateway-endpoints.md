@@ -5,5 +5,5 @@ Gateway endpoint definitions in `@deconz-community/api-client` are written by ha
 ## Consequences
 
 - Line numbers are deliberately not recorded: they drift with every plugin commit.
-- A manual `check:endpoints <plugin path>` script compares declared (method, path) pairs with the plugin's dispatch comments. It is a hint, not a proof, because those comments occasionally drift from the code, and it is not a CI job because the plugin lives in another repo.
+- A conformance test in `vp test` compares declared (method, path) pairs with the plugin's dispatch, read from the `lib/deconz-rest-plugin` submodule at the pinned commit. It parses the dispatch conditions (`req.path.size()`, the method, the literal segments), not the comments above them, which drift from the code. It runs in CI and fails on an endpoint without a route and on a route that is neither covered nor in its documented list of exclusions. It replaces the manual `check:endpoints` script planned at first; see « Stratégie de test du client API et du CLI » (#165).
 - Store endpoints use the same definition format, written by hand and tested in-process against the Hono app, rather than Hono's RPC client, so the published types do not depend on the private store app.

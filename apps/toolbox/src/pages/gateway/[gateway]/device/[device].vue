@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
-import type { DDFDescriptor } from '@deconz-community/rest-client'
+import type { BundleDescriptor } from '~/machines/gateway'
 import { toastError } from '~/lib/handleError'
 import { gatewayRequest } from '~/machines/gateway'
 
@@ -62,7 +62,7 @@ const avaliableBundles = computed(() => {
   if (!bundles || !manufacturername || !modelid)
     return []
 
-  const avaliableBundles: (DDFDescriptor & { hash: string })[] = []
+  const avaliableBundles: (BundleDescriptor & { hash: string })[] = []
 
   bundles.forEach((bundle, hash) => {
     if (bundle.device_identifiers.some((deviceIdentifier) => {

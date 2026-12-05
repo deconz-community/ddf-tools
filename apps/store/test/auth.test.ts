@@ -260,12 +260,13 @@ describe("account registration and verification", () => {
       username: "Person",
     });
 
-    const noOrigin = await app.request("/v1/auth/register", {
+    // A request with neither an Origin nor the custom header could be a plain form post.
+    const noOriginNoHeader = await app.request("/v1/auth/register", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-store-request": "1" },
+      headers: { "content-type": "application/json" },
       body,
     });
-    expect(noOrigin.status).toBe(403);
+    expect(noOriginNoHeader.status).toBe(403);
     const untrustedOrigin = await app.request("/v1/auth/register", {
       method: "POST",
       headers: {
@@ -276,6 +277,13 @@ describe("account registration and verification", () => {
       body,
     });
     expect(untrustedOrigin.status).toBe(403);
+    // A sandboxed iframe or a local file sends the literal "null", which is not a missing Origin.
+    const nullOrigin = await app.request("/v1/auth/register", {
+      method: "POST",
+      headers: { origin: "null", "x-store-request": "1", "content-type": "application/json" },
+      body,
+    });
+    expect(nullOrigin.status).toBe(403);
     const noCustomHeader = await app.request("/v1/auth/register", {
       method: "POST",
       headers: { origin, "content-type": "application/json" },

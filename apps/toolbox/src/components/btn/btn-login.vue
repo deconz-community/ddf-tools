@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { auth } from "@deconz-community/api-client/store";
 import { toastError } from "~/lib/handleError";
 
 const store = useStore();
@@ -29,8 +30,8 @@ async function passwordReset() {
   if (loginEmail.value === "") return toast.error("Please enter your email address");
 
   try {
-    if (!store.api) throw new Error("Store account service is unavailable.");
-    await store.api.requestPasswordReset(loginEmail.value);
+    if (!store.client) throw new Error("Store account service is unavailable.");
+    await store.client.request(auth.requestPasswordReset, { email: loginEmail.value });
 
     toast.success("Email sent");
   } catch (error) {

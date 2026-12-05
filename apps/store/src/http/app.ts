@@ -55,10 +55,15 @@ export function createApp(database: StoreDatabase, options: AccountOptions = {})
         return context.body(null, 204);
       }
       const hasBearerToken = /^Bearer\s+\S+$/i.test(context.req.header("authorization") ?? "");
+      // See docs/adr/0003-store-accepts-mutations-without-origin.md.
+      // Browsers send Origin with every cross-site mutation and cannot add the custom header
+      // without a preflight, which an unknown origin fails. A request without Origin therefore
+      // comes from a client outside a browser (the CLI signing in), and only needs the header.
+      const trusted = allowed || origin === undefined;
       if (
         !["GET", "HEAD"].includes(context.req.method) &&
         !hasBearerToken &&
-        (!allowed || context.req.header("x-store-request") !== "1")
+        (!trusted || context.req.header("x-store-request") !== "1")
       ) {
         return context.json(
           { error: { code: "csrf_rejected", message: "Origin and request header are required." } },

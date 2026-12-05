@@ -3,6 +3,7 @@ import { useTimeAgo } from "@vueuse/core";
 import { useRouteQuery } from "@vueuse/router";
 import { VTextarea } from "vuetify/components";
 import { useConfirm } from "vuetify-use-dialog";
+import { ddf } from "@deconz-community/api-client/gateway";
 import { BETA_PUBLIC_KEY, STABLE_PUBLIC_KEY } from "@deconz-community/ddf-bundler";
 import type { BundleSignatureState } from "~/composables/useStore";
 import { toastError } from "~/lib/handleError";
@@ -217,20 +218,13 @@ async function installBundle() {
 
     if (!bundle) return toast.error(`Error while downloading bundle from the store`);
 
-    const uploadResult = await activeGateway.fetch("uploadDDFBundle", {
-      body: new File([bundle], "bundle.ddb", {
+    // The gateway machine reads its bundle list again after the upload.
+    await activeGateway.request(ddf.uploadBundle, {
+      data: new File([bundle], "bundle.ddb", {
         type: "application/x-deconz-ddf-bundle",
       }),
     });
-
-    uploadResult.forEach((result) => {
-      if (result.isOk()) toast.success(`Bundle uploaded to ${activeGateway.config?.name}`);
-      else toast.error(`Error while uploading bundle to ${activeGateway.config?.name}`);
-    });
-
-    setTimeout(() => {
-      activeGateway.send({ type: "REFRESH_BUNDLES" });
-    }, 3000);
+    toast.success(`Bundle uploaded to ${activeGateway.config?.name}`);
   } catch (error) {
     toastError(error);
   }

@@ -1,0 +1,157 @@
+{
+  "name": "store",
+  "command": "ddf-tools store",
+  "description": "Explore and publish on a DDF store.",
+  "commands": [
+    {
+      "name": "account",
+      "command": "ddf-tools store account",
+      "description": "Account",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools store account get",
+          "description": "Get the signed-in store account, private signing key included.",
+          "destructive": false
+        },
+        {
+          "name": "update",
+          "command": "ddf-tools store account update",
+          "description": "Update the signed-in store account. Only the given fields change; `null` clears a key.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "bundle",
+      "command": "ddf-tools store bundle",
+      "description": "Bundles",
+      "commands": [
+        {
+          "name": "search",
+          "command": "ddf-tools store bundle search",
+          "description": "Search the latest bundle of each DDF. Text filters match a case-insensitive substring.",
+          "destructive": false
+        },
+        {
+          "name": "get",
+          "command": "ddf-tools store bundle get",
+          "description": "Get a bundle's details.",
+          "destructive": false
+        },
+        {
+          "name": "versions",
+          "command": "ddf-tools store bundle versions",
+          "description": "List every version of a bundle's DDF, newest first.",
+          "destructive": false
+        },
+        {
+          "name": "download",
+          "command": "ddf-tools store bundle download",
+          "description": "Download a bundle's `.ddb` file.",
+          "destructive": false
+        },
+        {
+          "name": "upload",
+          "command": "ddf-tools store bundle upload",
+          "description": "Upload .ddb bundles: files, and directories walked recursively. Each file gets its own result.",
+          "destructive": false
+        },
+        {
+          "name": "sign",
+          "command": "ddf-tools store bundle sign",
+          "description": "Set a bundle's state by adding the store's signature. `beta` and `stable` require a contributor.",
+          "destructive": false
+        },
+        {
+          "name": "deprecate",
+          "command": "ddf-tools store bundle deprecate",
+          "description": "Deprecate a bundle with a message of at least 10 characters, or clear its deprecation with `null`.",
+          "destructive": true
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "command": "ddf-tools store health",
+      "description": "Health",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools store health get",
+          "description": "Check that the store is up and can reach its database.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "user",
+      "command": "ddf-tools store user",
+      "description": "Users",
+      "commands": [
+        {
+          "name": "get",
+          "command": "ddf-tools store user get",
+          "description": "Get a store account's public profile.",
+          "destructive": false
+        },
+        {
+          "name": "find",
+          "command": "ddf-tools store user find",
+          "description": "Find the store account that owns a public signing key.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "uuid",
+      "command": "ddf-tools store uuid",
+      "description": "DDF UUIDs",
+      "commands": [
+        {
+          "name": "generate",
+          "command": "ddf-tools store uuid generate",
+          "description": "Reserve new DDF UUIDs for the account. A UUID not used by an uploaded bundle before `expire_at` is released.",
+          "destructive": false
+        }
+      ]
+    },
+    {
+      "name": "api",
+      "command": "ddf-tools store api",
+      "description": "Call any endpoint: a raw path (`api GET <path>`) or a named endpoint (`api <module.key> --param k=v`). The output is always JSON.",
+      "destructive": false
+    }
+  ],
+  "options": [
+    {
+      "flags": "-s, --store-url <url>",
+      "name": "--store-url",
+      "short": "-s",
+      "description": "The store to talk to (default: DDF_STORE_URL, then the default store account, then https://ddf.cryonet.io)",
+      "type": "string"
+    },
+    {
+      "flags": "--output <format>",
+      "name": "--output",
+      "description": "Output format (default: DDF_OUTPUT, then settings, then human)",
+      "type": "string",
+      "choices": [
+        "human",
+        "json"
+      ]
+    },
+    {
+      "flags": "--json",
+      "name": "--json",
+      "description": "Shortcut for --output json",
+      "type": "boolean"
+    },
+    {
+      "flags": "--read-only",
+      "name": "--read-only",
+      "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
+      "type": "boolean"
+    }
+  ]
+}

@@ -35,6 +35,9 @@ jobs:
         id: changesets
         uses: changesets/action@v2.1.2
         with:
+          # `changeset version`, then the skills waiting for this CLI release (`min-cli-version: "next"`)
+          # and the Claude Code plugin take the new CLI version (scripts/sync-skill-versions.ts)
+          version: vp run version
           # This expects you to have a script called release which does a build for your packages and calls changeset publish
           publish-script: vp run release
 

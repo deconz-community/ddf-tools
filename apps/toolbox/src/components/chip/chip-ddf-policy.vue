@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import type { ExtractResponseSchemaForAlias } from "@deconz-community/rest-client";
+import type { EndpointParams } from "@deconz-community/api-client/gateway";
+import { device } from "@deconz-community/api-client/gateway";
+import { toastError } from "~/lib/handleError";
+
+type DdfPolicy = EndpointParams<typeof device.setDdfPolicy>["policy"];
 
 const props = defineProps<{
-  ddfPolicy: ExtractResponseSchemaForAlias<"getDevice">["ddf_policy"];
+  ddfPolicy: string | undefined;
   ddfHash: string;
   gateway: string;
   deviceId: string;
-  deviceName: string;
-  manufacturerName: string;
-  modelId: string;
+  deviceName?: string;
+  manufacturerName?: string;
+  modelId?: string;
 }>();
 
 const attrs = {
@@ -54,20 +58,27 @@ const gateway = useGateway(toRef(props, "gateway"));
 const bundleSearch = ref("");
 const isActive = ref(false);
 
-const { cloned: policy, sync: syncPolicy } = useCloned(toRef(props, "ddfPolicy"));
+/** The policy the gateway reports, when the toolbox knows it. */
+const knownPolicy = computed(() =>
+  props.ddfPolicy !== undefined && props.ddfPolicy in attrs
+    ? (props.ddfPolicy as DdfPolicy)
+    : undefined,
+);
+
+const { cloned: policy, sync: syncPolicy } = useCloned(knownPolicy);
 const { cloned: hash, sync: syncHash } = useCloned(toRef(props, "ddfHash"));
 
 const avaliableBundles = computed(() => {
-  return Array.from(gateway.bundles.entries())
+  return Array.from(gateway.bundles?.entries() ?? [])
     .filter(([_hash, bundle]) =>
-      bundle.device_identifiers.some(
+      (bundle.device_identifiers ?? []).some(
         ([ma, mo]) => props.manufacturerName === ma && props.modelId === mo,
       ),
     )
     .map(([hash, bundle]) => ({
       ...bundle,
       hash,
-      last_modified: new Date(bundle.last_modified),
+      last_modified: new Date(bundle.last_modified ?? 0),
     }))
     .sort((a, b) => b.last_modified.getTime() - a.last_modified.getTime());
 });
@@ -78,30 +89,25 @@ async function save() {
     return;
   }
 
-  const results = await gateway.fetch("setDeviceDDFPolicy", {
-    deviceUniqueID: props.deviceId,
-    body: {
+  try {
+    await gateway.request(device.setDdfPolicy, {
+      uniqueid: props.deviceId,
       policy: policy.value,
       hash: hash.value.length > 0 ? hash.value : undefined,
-    },
-  });
-
-  results.forEach((result) => {
-    if (result.isErr()) {
-      console.error(result.error);
-      toast.error("Failed to set DDF policy");
-    } else {
-      isActive.value = false;
-      gateway.send({ type: "REFRESH_DEVICES" });
-      toast.success("Successfully set DDF policy");
-    }
-  });
+    });
+    isActive.value = false;
+    gateway.send({ type: "REFRESH_DEVICES" });
+    toast.success("Successfully set DDF policy");
+  } catch (error) {
+    console.error(error);
+    toastError(error);
+  }
 }
 </script>
 
 <template>
   <v-dialog
-    v-if="props.ddfPolicy"
+    v-if="knownPolicy"
     v-model="isActive"
     max-width="800"
     @after-leave="
@@ -112,7 +118,7 @@ async function save() {
     <template #activator="{ props: activatorProps }">
       <v-chip
         v-bind="{
-          ...attrs[props.ddfPolicy].chip,
+          ...attrs[knownPolicy].chip,
           ...activatorProps,
         }"
         append-icon="mdi-pencil"

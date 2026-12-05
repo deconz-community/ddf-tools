@@ -1,0 +1,17 @@
+{
+  "name": "ddf-tools",
+  "description": "Agent skills that teach coding agents to use the ddf-tools CLI for deCONZ DDF files, the DDF store and deCONZ gateways.",
+  "owner": {
+    "name": "deconz-community"
+  },
+  "plugins": [
+    {
+      "name": "ddf-tools",
+      "source": "./",
+      "description": "Agent skills for the ddf-tools CLI: DDF files, store accounts, the DDF store and deCONZ gateways.",
+      "version": "1.22.1",
+      "license": "MIT",
+      "homepage": "https://github.com/deconz-community/ddf-tools"
+    }
+  ]
+}

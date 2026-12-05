@@ -89,7 +89,7 @@ describe("tests", () => {
   it("should bundle", async () => {
     const bundle = Bundle();
 
-    const fixedDate = new Date("2023-04-27T18:34:00");
+    const fixedDate = new Date("2023-04-27T18:34:00Z");
 
     bundle.data.desc.last_modified = fixedDate;
     bundle.data.name = "sample";
@@ -122,8 +122,8 @@ describe("tests", () => {
   it("should use the correct date", async () => {
     const bundle = Bundle();
 
-    const fixedOldDate = new Date("2001-04-27T18:34:00");
-    const fixedDate = new Date("2023-04-27T18:34:00");
+    const fixedOldDate = new Date("2001-04-27T18:34:00Z");
+    const fixedDate = new Date("2023-04-27T18:34:00Z");
 
     bundle.data.name = "sample";
     bundle.data.files = [

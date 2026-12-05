@@ -4,6 +4,12 @@ export default defineConfig({
   resolve: {
     alias: {
       "@deconz-community/ddf-bundler": `${import.meta.dirname}/packages/bundler/index.ts`,
+      "@deconz-community/ddf-validator": `${import.meta.dirname}/packages/validator/index.ts`,
+      // The toolbox and CLI tests import the store client from source; the package is only built on release.
+      "@deconz-community/api-client/store": `${import.meta.dirname}/packages/api-client/src/store/index.ts`,
+      // Before `/gateway`: the first alias that matches wins.
+      "@deconz-community/api-client/gateway/node": `${import.meta.dirname}/packages/api-client/src/gateway/node/index.ts`,
+      "@deconz-community/api-client/gateway": `${import.meta.dirname}/packages/api-client/src/gateway/index.ts`,
     },
   },
   staged: {
@@ -14,6 +20,8 @@ export default defineConfig({
       "lib/deconz-rest-plugin/**",
       "apps/toolbox/src/auto-imports.d.ts",
       "apps/toolbox/src/components.d.ts",
+      // Snapshots are written by the tests, byte for byte.
+      "**/__snapshots__/**",
     ],
   },
   lint: {

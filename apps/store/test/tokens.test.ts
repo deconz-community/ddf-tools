@@ -42,6 +42,33 @@ function createToken(app: ReturnType<typeof createApp>, cookie: string, name: st
 }
 
 describe("personal API tokens", () => {
+  it("lets a client outside a browser sign in and mint a token without an Origin header", async () => {
+    const { app } = setup();
+    await signIn(app, "cli@example.com");
+    // A command line client sends no Origin, only the custom header, which a browser
+    // cannot add to a cross-site request without a preflight.
+    const cli = { "x-store-request": "1", "content-type": "application/json" };
+
+    const login = await app.request("/v1/auth/login", {
+      method: "POST",
+      headers: cli,
+      body: JSON.stringify({ email: "cli@example.com", password: "A secure password 1!" }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const created = await app.request("/v1/me/tokens", {
+      method: "POST",
+      headers: { ...cli, cookie },
+      body: JSON.stringify({ name: "ddf-tools CLI on laptop" }),
+    });
+    expect(created.status).toBe(201);
+    const logout = await app.request("/v1/auth/logout", {
+      method: "POST",
+      headers: { ...cli, cookie },
+    });
+    expect(logout.status).toBe(204);
+  });
+
   it("creates a named token, shows the secret once, and stores only a hash", async () => {
     const { app, client } = setup();
     const { cookie } = await signIn(app, "owner@example.com");

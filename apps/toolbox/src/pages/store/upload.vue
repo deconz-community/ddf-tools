@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type Bundle, decode, encode } from "@deconz-community/ddf-bundler";
-import type { StoreUploadState } from "@deconz-community/store-api-client";
+import type { StoreUploadState } from "@deconz-community/api-client/store";
 
 const error = ref("");
 const sha = ref("");

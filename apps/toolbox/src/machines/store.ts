@@ -1,13 +1,7 @@
 import { assign, fromPromise, raise, sendTo, setup } from "xstate";
-import {
-  createStoreAccountClient,
-  createStoreClient,
-  searchBundles,
-  type StoreAccountClient,
-  type StoreClient,
-  type StoreProfile,
-} from "@deconz-community/store-api-client";
+import { account, auth, bundle } from "@deconz-community/api-client/store";
 import { toastError } from "~/lib/handleError";
+import { createToolboxStoreClient, type StoreClient, type StoreAccount } from "~/lib/store-api";
 
 /**
  * Store API used when nothing is configured. Only development builds fall back to a local
@@ -19,9 +13,9 @@ export const defaultStoreApiUrl: string =
 
 export interface StoreContext {
   storeApiUrl: string;
+  /** Session-cookie client for every store call: bundles, account, tokens and avatar. */
   storeClient?: StoreClient;
-  storeApi?: StoreAccountClient;
-  profile?: StoreProfile;
+  profile?: StoreAccount;
 }
 
 export const storeMachine = setup({
@@ -48,35 +42,32 @@ export const storeMachine = setup({
   },
 
   actors: {
-    fetchProfile: fromPromise(async ({ input }: { input: StoreAccountClient }) => {
-      return await input.getProfile();
+    fetchProfile: fromPromise(async ({ input }: { input: StoreClient }) => {
+      return await input.request(account.get);
     }),
 
     connectStore: fromPromise<
       {
         isAuthenticated: boolean;
         storeClient: StoreClient;
-        storeApi: StoreAccountClient;
-        profile?: StoreProfile;
+        profile?: StoreAccount;
       },
       {
         storeApiUrl: string;
       }
     >(async ({ input }) => {
       if (!input.storeApiUrl) throw new Error("No store API URL is configured.");
-      const storeClient = createStoreClient({ url: input.storeApiUrl });
-      await searchBundles(storeClient);
-      const storeApi = createStoreAccountClient({ url: input.storeApiUrl });
-      let profile: StoreProfile | undefined;
+      const storeClient = createToolboxStoreClient(input.storeApiUrl);
+      await storeClient.request(bundle.search);
+      let profile: StoreAccount | undefined;
       try {
-        profile = await storeApi.getProfile();
+        profile = await storeClient.request(account.get);
       } catch {
         profile = undefined;
       }
 
       return {
         storeClient,
-        storeApi,
         isAuthenticated: profile !== undefined,
         profile,
       };
@@ -87,13 +78,16 @@ export const storeMachine = setup({
         success: boolean;
       },
       {
-        storeApi: StoreAccountClient;
+        storeClient: StoreClient;
         email: string;
         password: string;
       }
     >(async ({ input }) => {
       try {
-        await input.storeApi.login({ email: input.email, password: input.password });
+        await input.storeClient.request(auth.login, {
+          email: input.email,
+          password: input.password,
+        });
         toast.success("Logged in.");
       } catch (error) {
         await toastError(error);
@@ -105,11 +99,11 @@ export const storeMachine = setup({
     logout: fromPromise<
       void,
       {
-        storeApi: StoreAccountClient;
+        storeClient: StoreClient;
       }
     >(async ({ input }) => {
       try {
-        await input.storeApi.logout();
+        await input.storeClient.request(auth.logout);
         toast.info("Logged out.");
       } catch (error) {
         await toastError(error);
@@ -144,7 +138,7 @@ export const storeMachine = setup({
         src: "connectStore",
         onError: {
           target: "offline",
-          actions: assign({ storeClient: undefined, storeApi: undefined, profile: undefined }),
+          actions: assign({ storeClient: undefined, profile: undefined }),
         },
         onDone: [
           {
@@ -152,7 +146,6 @@ export const storeMachine = setup({
             guard: ({ event }) => event.output.isAuthenticated === true,
             actions: assign(({ event }) => ({
               storeClient: event.output.storeClient,
-              storeApi: event.output.storeApi,
               profile: event.output.profile,
             })),
           },
@@ -160,7 +153,6 @@ export const storeMachine = setup({
             target: "online.auth.anonymous",
             actions: assign(({ event }) => ({
               storeClient: event.output.storeClient,
-              storeApi: event.output.storeApi,
               profile: undefined,
             })),
           },
@@ -188,7 +180,7 @@ export const storeMachine = setup({
                   if (event.type !== "LOGIN_WITH_PASSWORD") throw new Error("Invalid event type");
 
                   return {
-                    storeApi: context.storeApi!,
+                    storeClient: context.storeClient!,
                     email: event.email,
                     password: event.password,
                   };
@@ -207,7 +199,7 @@ export const storeMachine = setup({
             disconnecting: {
               invoke: {
                 src: "logout",
-                input: ({ context }) => ({ storeApi: context.storeApi! }),
+                input: ({ context }) => ({ storeClient: context.storeClient! }),
                 onDone: {
                   target: "anonymous",
                   actions: "updateProfile",
@@ -229,7 +221,7 @@ export const storeMachine = setup({
               },
 
               invoke: {
-                input: ({ context }) => context.storeApi!,
+                input: ({ context }) => context.storeClient!,
                 src: "fetchProfile",
                 onDone: {
                   actions: raise(({ event }) => ({
