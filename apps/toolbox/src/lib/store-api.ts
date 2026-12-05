@@ -22,7 +22,8 @@ export type BundleSignatureState = EndpointParams<typeof bundle.sign>["state"];
 export type BundleSignatureResult = EndpointResult<typeof bundle.sign>;
 export type BundleDeprecationResult = EndpointResult<typeof bundle.deprecate>;
 export type StoreBundleUploadResult = Awaited<ReturnType<typeof uploadBundles>>;
-export type StoreProfile = EndpointResult<typeof account.get>;
+export type StoreAccount = EndpointResult<typeof account.get>;
+/** A public user: another store account as the store shows it to everyone. */
 export type PublicStoreUser = EndpointResult<typeof user.get>;
 export type StoreToken = EndpointResult<typeof token.list>["items"][number];
 export type CreatedStoreToken = EndpointResult<typeof token.create>;

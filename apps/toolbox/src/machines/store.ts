@@ -1,7 +1,7 @@
 import { assign, fromPromise, raise, sendTo, setup } from "xstate";
 import { account, auth, bundle } from "@deconz-community/api-client/store";
 import { toastError } from "~/lib/handleError";
-import { createToolboxStoreClient, type StoreClient, type StoreProfile } from "~/lib/store-api";
+import { createToolboxStoreClient, type StoreClient, type StoreAccount } from "~/lib/store-api";
 
 /**
  * Store API used when nothing is configured. Only development builds fall back to a local
@@ -15,7 +15,7 @@ export interface StoreContext {
   storeApiUrl: string;
   /** Session-cookie client for every store call: bundles, account, tokens and avatar. */
   storeClient?: StoreClient;
-  profile?: StoreProfile;
+  profile?: StoreAccount;
 }
 
 export const storeMachine = setup({
@@ -50,7 +50,7 @@ export const storeMachine = setup({
       {
         isAuthenticated: boolean;
         storeClient: StoreClient;
-        profile?: StoreProfile;
+        profile?: StoreAccount;
       },
       {
         storeApiUrl: string;
@@ -59,7 +59,7 @@ export const storeMachine = setup({
       if (!input.storeApiUrl) throw new Error("No store API URL is configured.");
       const storeClient = createToolboxStoreClient(input.storeApiUrl);
       await storeClient.request(bundle.search);
-      let profile: StoreProfile | undefined;
+      let profile: StoreAccount | undefined;
       try {
         profile = await storeClient.request(account.get);
       } catch {
