@@ -5,7 +5,8 @@ import { usageError } from "../core/errors";
 export const UNTIL_GRAMMAR =
   "Write path[operator value]: a dotted path into the event (state.buttonevent; a number indexes an array), " +
   "then =, !=, <, <=, > or >= and a value, or the path alone to test that the field is present. " +
-  "A value is a number, true/false or null as written, otherwise text, and only matches a field of the same type. " +
+  "A value is a number, true/false or null as written, otherwise text, and only matches a field of the same type, " +
+  'except that a number also matches the same text (id=5 matches "id": "5"). ' +
   "a|b matches either value; \\| and \\, are a literal | and ,. Repeat --until to require several conditions on the same event.";
 
 /** The operators, longest first so `<=` is not read as `<`. */
@@ -79,6 +80,16 @@ function typed(text: string): unknown {
   return text;
 }
 
+/**
+ * The value `text` stands for when compared with `field`: typed as written,
+ * except that a number compared with a text field stays the text as written,
+ * so `id=5` matches the `"id": "5"` deCONZ sends (and `id=5.0` does not).
+ */
+function valueFor(text: string, field: unknown): unknown {
+  const value = typed(text);
+  return typeof value === "number" && typeof field === "string" ? text : value;
+}
+
 /** Whether `value` can be compared with `field`: both of the same JSON type. */
 function sameType(value: unknown, field: unknown) {
   return value === null || field === null ? value === field : typeof value === typeof field;
@@ -103,8 +114,8 @@ function holds(condition: UntilCondition, event: unknown): boolean {
   const field = valueAt(event, condition.path);
   if (field === undefined) return false;
   if (condition.operator === undefined) return true;
-  const values = condition.values.map(typed);
-  // A value of another type than the field never matches (`id=5` is not `"id": "5"`), and makes `!=` false.
+  const values = condition.values.map((text) => valueFor(text, field));
+  // A value of another type than the field never matches (`on=1` is not `"on": true`), and makes `!=` false.
   if (condition.operator === "!=") {
     return values.every((value) => sameType(value, field) && value !== field);
   }

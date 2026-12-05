@@ -15,8 +15,10 @@ describe("--until conditions", () => {
     expect(meets(press, "state.buttonevent=2002")).toBe(false);
   });
 
-  it('types the value as written, and never matches a field of another type: id=5 is not "id":"5"', () => {
-    expect(meets({ id: "5" }, "id=5")).toBe(false);
+  it('types the value as written, and never matches a field of another type, but id=5 is "id":"5"', () => {
+    expect(meets({ id: "5" }, "id=5")).toBe(true);
+    expect(meets({ id: "5" }, "id=5.0")).toBe(false);
+    expect(meets({ id: "5" }, "id=6|5")).toBe(true);
     expect(meets({ id: 5 }, "id=5")).toBe(true);
     expect(meets({ id: 5 }, "id=5.0")).toBe(true);
     expect(meets({ id: 5 }, "id=five")).toBe(false);
@@ -29,6 +31,8 @@ describe("--until conditions", () => {
     expect(meets({ x: 0 }, "x=null")).toBe(false);
     expect(meets({ x: { a: 1 } }, 'x={"a":1}')).toBe(false);
     expect(meets({ id: "5" }, "id!=5")).toBe(false);
+    expect(meets({ id: "5" }, "id!=6")).toBe(true);
+    expect(meets({ id: "5" }, "id>4")).toBe(false);
   });
 
   it("supports !=, <, <=, > and >=", () => {
@@ -61,10 +65,12 @@ describe("--until conditions", () => {
 
   it("indexes an array with a numeric segment", () => {
     const event = { group: { lights: ["3", "7"] }, scenes: [{ id: "1" }, { id: "4" }] };
-    expect(meets(event, "group.lights.1=7")).toBe(false);
+    expect(meets(event, "group.lights.1=7")).toBe(true);
+    expect(meets(event, "group.lights.1=3")).toBe(false);
     expect(meets(event, "group.lights.1")).toBe(true);
     expect(meets(event, "group.lights.2")).toBe(false);
-    expect(meets(event, "scenes.1.id!=1")).toBe(false);
+    expect(meets(event, "scenes.1.id!=1")).toBe(true);
+    expect(meets(event, "scenes.1.id!=4")).toBe(false);
     expect(meets({ list: [10, 20] }, "list.1=20")).toBe(true);
     expect(meets({ list: [10, 20] }, "list.0=20")).toBe(false);
     expect(meets({ map: { "0": "zero" } }, "map.0=zero")).toBe(true);

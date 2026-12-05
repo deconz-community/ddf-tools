@@ -350,7 +350,8 @@ ddf-tools gw api light.setState --param id=2 --body -
   or `>=` (the last four on numbers only), or the path alone to test that the field is present.
   `a|b` matches either value, `\|` and `\,` are a literal `|` and `,`; repeat `--until` to require
   several conditions on the same event. A value is a number, `true`/`false` or `null` as written,
-  otherwise text, and matches only a field of the same type: `id=5` does not match `"id": "5"`.
+  otherwise text, and matches only a field of the same type, except that a number also matches the
+  same text: `id=5` matches the `"id": "5"` deCONZ sends (`<`, `<=`, `>` and `>=` stay on numbers).
   Snapshots, the resource printed by `--merged` and
   events left out by the filters are never tested. When `--timeout` or `--count` comes first, the
   command exits 7 with `kind: "until-not-met"`. A malformed condition exits 2 before connecting;
