@@ -19,6 +19,8 @@ const REAL = {
   lat: "48.8566N",
   long: "2.3522E",
   wifiName: "Jane-Home-5G",
+  uuid: "1c4b2f6e-9a3d-4e8b-b1c2-7d6e5f4a3b2c",
+  gatewayName: "Maison Dupont",
 } as const;
 
 function realFixture(): GatewayFixture {
@@ -34,7 +36,7 @@ function realFixture(): GatewayFixture {
       unavailable: {},
     },
     basicConfig: {
-      name: "Phoscon-GW",
+      name: REAL.gatewayName,
       swversion: "2.28.1",
       mac: REAL.mac,
       bridgeid: REAL.bridgeid,
@@ -48,6 +50,9 @@ function realFixture(): GatewayFixture {
         netmask: "255.255.255.0",
         wifiip: REAL.wifiIp,
         wifiname: REAL.wifiName,
+        uuid: REAL.uuid,
+        name: REAL.gatewayName,
+        panid: 4242,
         swversion: "2.28.1",
         announceurl: "https://phoscon.de/discover",
         whitelist: {
@@ -94,7 +99,7 @@ const secrets = { apiKeys: [REAL.apiKey], hosts: [REAL.ip] };
 const serialized = (fixture: GatewayFixture) => JSON.stringify(fixture);
 
 describe("record-fixtures: anonymization", () => {
-  it("replaces every bridge ID, MAC, IP, API key, user name and uniqueid", () => {
+  it("replaces every bridge ID, MAC, IP, API key, user name, uniqueid and UUID", () => {
     const output = serialized(anonymizeFixture(realFixture(), secrets)).toLowerCase();
     const forms = (value: string) => [value, value.replaceAll(":", "")].map((v) => v.toLowerCase());
     for (const [name, value] of Object.entries(REAL)) {
@@ -124,8 +129,11 @@ describe("record-fixtures: anonymization", () => {
     const coordinator = lights["1"]!.uniqueid.replace(/-01$/, "");
     const motion = sensors["2"]!.uniqueid.replace(/-01-0406$/, "");
 
-    // A uniqueid keeps its endpoint and cluster, and the manufacturer prefix (OUI).
-    expect(bulb).toMatch(/^00:17:88(:[0-9a-f]{2}){5}$/);
+    // A uniqueid keeps its endpoint and cluster; nothing of the address, not even the manufacturer prefix (OUI).
+    expect(bulb).toMatch(/^00:00:00:00(:[0-9a-f]{2}){4}$/);
+    expect(serialized({ basicConfig, resources, events, meta: realFixture().meta })).not.toMatch(
+      /00:17:88|00:21:2e|00:15:8d|dc:a6:32|00212e/i,
+    );
     expect(new Set([bulb, coordinator, motion]).size).toBe(3);
     expect(sensors["1"]!.uniqueid).toBe(`${coordinator}-01-fff0`);
     expect(devices).toEqual([coordinator, bulb, motion]);
@@ -144,13 +152,22 @@ describe("record-fixtures: anonymization", () => {
     expect((resources["/info/notes"] as { text: string }).text).toContain(bridgeid.toLowerCase());
   });
 
+  it("replaces the gateway name and the PAN ID", () => {
+    const { basicConfig, resources } = anonymizeFixture(realFixture(), secrets);
+    const config = resources["/config"] as Record<string, unknown>;
+    expect(basicConfig.name).toBe("Phoscon-GW");
+    expect(config.name).toBe("Phoscon-GW");
+    expect(config.panid).toBe(1);
+  });
+
   it("maps the gateway MAC, IPs and API keys to stable placeholders", () => {
     const { basicConfig, resources } = anonymizeFixture(realFixture(), secrets);
     const config = resources["/config"] as Record<string, string> & {
       whitelist: Record<string, { name: string }>;
     };
     expect(config.mac).toBe(basicConfig.mac);
-    expect(config.mac).toMatch(/^dc:a6:32(:[0-9a-f]{2}){3}$/);
+    // A locally administered address: nothing of the real one, not even its prefix.
+    expect(config.mac).toMatch(/^02:00:00(:[0-9a-f]{2}){3}$/);
     // Documentation addresses (RFC 5737), the same one wherever the IP appears.
     expect(config.ipaddress).toMatch(/^192\.0\.2\.\d+$/);
     expect(config.gateway).toMatch(/^192\.0\.2\.\d+$/);

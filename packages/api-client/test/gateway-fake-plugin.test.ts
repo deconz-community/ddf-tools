@@ -129,9 +129,16 @@ describe("fake plugin: errors", () => {
 
   it("HTML-escapes the address and description, as the plugin does", async () => {
     const plugin = createFakePlugin({ fixture: minimalFixture() });
-    const response = await send(plugin, "GET", api("/lights/<b>"));
+    const response = await send(plugin, "GET", api("/lights/a&b"));
     const [{ error }] = await response.json();
-    expect(error.address).toBe("/lights/&lt;b&gt;");
+    expect(error.address).toBe("/lights/a&amp;b");
+  });
+
+  it("matches the raw path, as the plugin does: an encoded segment is not decoded", async () => {
+    const plugin = createFakePlugin({ fixture: minimalFixture() });
+    const response = await send(plugin, "GET", api("/lights/%31"));
+    const [{ error }] = await response.json();
+    expect(error.address).toBe("/lights/%31");
   });
 });
 

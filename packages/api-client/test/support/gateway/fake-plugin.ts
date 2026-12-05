@@ -225,14 +225,6 @@ function versionView(path: string, stored: unknown, version: ApiVersion, request
   return body;
 }
 
-function decodeSegment(segment: string) {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
 function matchRoute(pattern: string, path: string): Record<string, string> | undefined {
   const expected = pattern.split("/");
   const actual = path.split("/");
@@ -427,8 +419,8 @@ export function createFakePlugin(options: FakePluginOptions): FakePlugin {
 
   async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    // The plugin dispatches on the decoded path.
-    const segments = url.pathname.split("/").slice(1).map(decodeSegment);
+    // The plugin dispatches on the raw path: `%3A` is not decoded into `:`.
+    const segments = url.pathname.split("/").slice(1);
     const isBasicConfig =
       request.method === "GET" &&
       segments[0] === "api" &&

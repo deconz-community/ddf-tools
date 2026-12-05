@@ -1,0 +1,1231 @@
+[
+  {
+    "at": 1734,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2002,
+        "lastupdated": "2026-12-05T09:13:26.965"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 1736,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": false,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 1736,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 1736,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 5028,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1002,
+        "lastupdated": "2026-12-05T09:13:30.270"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 5029,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 5029,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 5029,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 6808,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2002,
+        "lastupdated": "2026-12-05T09:13:32.050"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 6809,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": false,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 6809,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 6809,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 8437,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1002,
+        "lastupdated": "2026-12-05T09:13:33.678"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 8437,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 8438,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 8438,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 9318,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2002,
+        "lastupdated": "2026-12-05T09:13:34.560"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 9319,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": false,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 9319,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 9319,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 10028,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 10028,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 10028,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 10035,
+    "message": {
+      "e": "scene-called",
+      "gid": "5",
+      "r": "scenes",
+      "scid": "1",
+      "t": "event"
+    }
+  },
+  {
+    "at": 10224,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.462, 0.4118]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 11600,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2002,
+        "lastupdated": "2026-12-05T09:13:36.841"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 11601,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": false,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.462, 0.4118]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 11601,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 11601,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 13313,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 174,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 13313,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 13313,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 13335,
+    "message": {
+      "e": "scene-called",
+      "gid": "5",
+      "r": "scenes",
+      "scid": "1",
+      "t": "event"
+    }
+  },
+  {
+    "at": 15100,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2001,
+        "lastupdated": "2026-12-05T09:13:40.340"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 15100,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 1,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 15338,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 169,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 16277,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 111,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 17078,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2003,
+        "lastupdated": "2026-12-05T09:13:42.310"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 17280,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 60,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 18320,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1001,
+        "lastupdated": "2026-12-05T09:13:43.559"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 18321,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 254,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 18497,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 66,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 19498,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 131,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 20510,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 196,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 21498,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 254,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 24122,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1003,
+        "lastupdated": "2026-12-05T09:13:49.362"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 25323,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2001,
+        "lastupdated": "2026-12-05T09:13:50.564"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 25331,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 1,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 25507,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 246,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 26506,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 161,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 27510,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 76,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 27635,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2003,
+        "lastupdated": "2026-12-05T09:13:52.874"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 28510,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 57,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 28583,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1002,
+        "lastupdated": "2026-12-05T09:13:53.824"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 29639,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1002,
+        "lastupdated": "2026-12-05T09:13:54.879"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 30806,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 2002,
+        "lastupdated": "2026-12-05T09:13:56.047"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 30807,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 57,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": false,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 30807,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 30807,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": false,
+        "any_on": false
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 31523,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 4002,
+        "lastupdated": "2026-12-05T09:13:56.760"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 33993,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 3002,
+        "lastupdated": "2026-12-05T09:13:59.235"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 35845,
+    "message": {
+      "attr": {
+        "lastseen": "2026-12-05T09:14Z"
+      },
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 36718,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1002,
+        "lastupdated": "2026-12-05T09:14:01.947"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 36718,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 57,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 36718,
+    "message": {
+      "e": "changed",
+      "id": "4",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 36718,
+    "message": {
+      "e": "changed",
+      "id": "5",
+      "r": "groups",
+      "state": {
+        "all_on": true,
+        "any_on": true
+      },
+      "t": "event"
+    }
+  },
+  {
+    "at": 38909,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1001,
+        "lastupdated": "2026-12-05T09:14:04.150"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 38910,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 254,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 39101,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 63,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 40148,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 129,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 41095,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 195,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 41172,
+    "message": {
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "state": {
+        "buttonevent": 1003,
+        "lastupdated": "2026-12-05T09:14:06.412"
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 41237,
+    "message": {
+      "attr": {
+        "lastseen": "2026-12-05T09:14Z"
+      },
+      "e": "changed",
+      "id": "13",
+      "r": "sensors",
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:03-01-1000"
+    }
+  },
+  {
+    "at": 42101,
+    "message": {
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "state": {
+        "alert": "none",
+        "bri": 205,
+        "colormode": "xy",
+        "effect": "none",
+        "hue": 0,
+        "on": true,
+        "reachable": true,
+        "sat": 0,
+        "xy": [0.458, 0.41]
+      },
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  },
+  {
+    "at": 97853,
+    "message": {
+      "attr": {
+        "lastseen": "2026-12-05T09:15Z"
+      },
+      "e": "changed",
+      "id": "1",
+      "r": "lights",
+      "t": "event",
+      "uniqueid": "00:00:00:00:00:00:00:02-01"
+    }
+  }
+]

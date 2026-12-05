@@ -1,0 +1,10 @@
+{
+  "firmware": "0x26780700",
+  "plugin": "2.33.2",
+  "pluginCommit": "a844cd1663211859b966ae591ad87fd239722c50",
+  "apiversion": "2.33.2",
+  "accept": "application/vnd.ddel.v1.1",
+  "recordedAt": "2026-12-05T09:15:25.361Z",
+  "eventsDuration": 120,
+  "unavailable": {}
+}
