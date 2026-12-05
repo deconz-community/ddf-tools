@@ -6,6 +6,7 @@
 
 - **Node.js 22** or later is required.
 - **Store authentication**: `--store-token` is gone. Sign in once with `ddf-tools auth login --store` (the token is saved in `config.json`), or set `DDF_STORE_TOKEN` (with `DDF_STORE_URL` for another store) in CI.
+- **Signing keys**: `bundle --private-key <key>` is gone; pipe the keys in instead: `echo "$PRIVATE_KEY" | ddf-tools bundle … --private-key-stdin`.
 - **Uploads**: `upload` and `bulk upload` are removed; use `ddf-tools store bundle upload <paths…>`, which takes files and directories and gives one result per file. `bundle --upload` still works.
 - **Renamed options**: `bundle --store-bundle-status <status>` is now `--state <alpha|beta|stable>`; `bundle --output <path>` is now `--out-dir <path>` (`-o` is unchanged).
 - **Output**: `--output <human|json>` (or `--json`) selects the output format of every command, then `DDF_OUTPUT`, then the `output` setting. Data goes to stdout; in JSON, any failure is one `{ "error": { kind, code, message, hint } }` line on stderr.

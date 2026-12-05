@@ -113,9 +113,11 @@ Defaults to the DDF directory.
 
 Skip the validation of the DDFs.
 
-##### --private-key <privateKey>
+##### --private-key-stdin
 
-The private key to sign the DDFs with. If upload enabled your private key will be used to sign the DDFs.
+Reads the private keys to sign the DDFs with from stdin (hex, separated by commas or whitespace),
+for example `echo "$PRIVATE_KEY" | ddf-tools bundle <path> --upload --private-key-stdin`. A secret is
+never given as an argument: `--private-key <key>` was removed in 2.0.0.
 
 ##### --upload
 

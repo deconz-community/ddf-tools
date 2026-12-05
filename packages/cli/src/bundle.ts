@@ -26,6 +26,7 @@ import {
 import { CliError, ExitCode, rethrowWithHints, usageError } from "./core/errors";
 import { plural, writeNotice, writeResult } from "./core/output";
 import { createProgress } from "./core/progress";
+import { readStdinSecret } from "./core/runtime";
 import { addRemovedOption, STORE_TOKEN_REMOVED } from "./core/removed";
 import { readStoreAccounts } from "./store/accounts";
 import { openStoreClient, STORE_HINTS } from "./store/group";
@@ -40,7 +41,7 @@ interface BundleOptions {
   generic?: string;
   outDir?: string;
   validate: boolean;
-  privateKey?: string;
+  privateKeyStdin?: boolean;
   upload: boolean;
   storeUrl?: string;
   state: string;
@@ -192,8 +193,8 @@ export function bundleCommand(context: CliContext): Command {
     .option("-o, --out-dir <path>", "Output directory path")
     .option("--no-validate", "Disable validation of the DDF file")
     .option(
-      "--private-key <privateKey>",
-      "Comma seperated list of private key to sign the bundle with",
+      "--private-key-stdin",
+      "Read the private keys to sign the bundles with from stdin (hex, separated by commas or whitespace)",
     )
     .option("--upload", "Upload the bundle to the store after creating it", false)
     .option(
@@ -206,6 +207,10 @@ export function bundleCommand(context: CliContext): Command {
       "alpha",
     );
   addRemovedOption(command, "--store-token <token>", STORE_TOKEN_REMOVED);
+  addRemovedOption(command, "--private-key <privateKey>", {
+    message: "--private-key was removed in 2.0.0: a secret is never given as an argument.",
+    hint: 'Pipe the keys into --private-key-stdin: echo "$PRIVATE_KEY" | ddf-tools bundle … --private-key-stdin',
+  });
   addRemovedOption(command, "--store-bundle-status <status>", {
     message: "--store-bundle-status was renamed --state in 2.0.0.",
     hint: `Use --state <${STORE_UPLOAD_STATES.join("|")}>.`,
@@ -255,6 +260,9 @@ export function bundleCommand(context: CliContext): Command {
       if (options.generic)
         await assertDirectory(options.generic, resolve(options.generic), "generic directory");
       const sources = await findSources(input, runtime.cwd);
+      const privateKeys = options.privateKeyStdin
+        ? (await readStdinSecret(runtime, "--private-key-stdin")).split(/[\s,]+/).filter(Boolean)
+        : [];
       // #endregion
 
       const progress = createProgress(runtime, format);
@@ -350,8 +358,7 @@ export function bundleCommand(context: CliContext): Command {
         }
 
         let encoded = encode(bundle);
-        for (const key of options.privateKey?.split(",") ?? [])
-          encoded = await sign(encoded, [{ key: hexToBytes(key) }]);
+        for (const key of privateKeys) encoded = await sign(encoded, [{ key: hexToBytes(key) }]);
         bundle.data.hash = await generateHash(bundle.data);
         const hash = bytesToHex(bundle.data.hash);
         const entry: BuiltBundle & { encoded: Blob } = {

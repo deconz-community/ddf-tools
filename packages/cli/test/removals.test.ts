@@ -73,6 +73,31 @@ describe("--store-token is removed", () => {
   });
 });
 
+describe("bundle --private-key is removed", () => {
+  it("is not in --help nor in --help --json, and --private-key-stdin is", async () => {
+    const help = await runCli(["bundle", "--help"]);
+    const names = (await catalogue(["bundle"])).options?.map(({ name }) => name);
+    expect(help.stdout).not.toMatch(/--private-key(?!-stdin)/);
+    expect(names).not.toContain("--private-key");
+    expect(names).toContain("--private-key-stdin");
+  });
+
+  it("exits 2 with a hint that names --private-key-stdin, without a request", async () => {
+    const { requests, fetch } = recordRequests();
+    const result = await runCli(["bundle", ddf, "--upload", "--private-key", "00", "--json"], {
+      fetch,
+    });
+    expect([result.code, result.stdout]).toEqual([2, ""]);
+    expect(result.error().error).toMatchObject({
+      kind: "usage",
+      code: "removed_option",
+      message: expect.stringContaining("--private-key"),
+      hint: expect.stringContaining("--private-key-stdin"),
+    });
+    expect(requests).toEqual([]);
+  });
+});
+
 describe("upload and bulk upload are removed", () => {
   it("are not in --help nor in the catalogue, and bulk lists only uuid", async () => {
     const root = await runCli(["--help"]);

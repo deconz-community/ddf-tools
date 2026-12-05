@@ -27,18 +27,11 @@ async function setup() {
 
   /** `bundle <ddf> …` signed by the author, with mtime dates (no git). */
   const run = (args: string[], options: CliRunOptions = {}, input = ddf) =>
-    runCli(
-      [
-        "bundle",
-        input,
-        "--file-modified-method",
-        "mtime",
-        "--private-key",
-        author.privateKey,
-        ...args,
-      ],
-      { fetch: author.fetch, ...options },
-    );
+    runCli(["bundle", input, "--file-modified-method", "mtime", "--private-key-stdin", ...args], {
+      fetch: author.fetch,
+      stdin: author.privateKey,
+      ...options,
+    });
   const upload = (args: string[] = [], options: CliRunOptions = {}, input = ddf) =>
     run(
       ["--upload", "--store-url", storeUrl, ...args],

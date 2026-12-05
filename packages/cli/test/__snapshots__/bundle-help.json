@@ -32,10 +32,10 @@
       "type": "boolean"
     },
     {
-      "flags": "--private-key <privateKey>",
-      "name": "--private-key",
-      "description": "Comma seperated list of private key to sign the bundle with",
-      "type": "string"
+      "flags": "--private-key-stdin",
+      "name": "--private-key-stdin",
+      "description": "Read the private keys to sign the bundles with from stdin (hex, separated by commas or whitespace)",
+      "type": "boolean"
     },
     {
       "flags": "--upload",
