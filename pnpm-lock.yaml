@@ -516,10 +516,13 @@ importers:
         version: 1.5.0(@types/node@24.19.2)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.0)(terser@5.51.2)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
 
   packages/cli:
-    dependencies:
+    devDependencies:
       '@commander-js/extra-typings':
         specifier: ^15.1.0
         version: 15.1.0(commander@15.1.0)
+      '@deconz-community/api-client':
+        specifier: workspace:*
+        version: link:../api-client
       '@deconz-community/ddf-bundler':
         specifier: workspace:^
         version: link:../bundler
@@ -529,6 +532,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
+      '@types/node':
+        specifier: ^24.1.0
+        version: 24.19.2
       base64-js:
         specifier: ^1.5.1
         version: 1.5.1
@@ -544,34 +550,27 @@ importers:
       simple-git:
         specifier: ^4.0.2
         version: 4.0.2(supports-color@10.2.2)
-      uuid:
-        specifier: ^14.0.3
-        version: 14.0.3
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-      zod-validation-error:
-        specifier: ^5.0.0
-        version: 5.0.0(zod@4.6.7)
-    devDependencies:
-      '@deconz-community/api-client':
-        specifier: workspace:*
-        version: link:../api-client
-      '@types/node':
-        specifier: ^24.1.0
-        version: 24.19.2
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@24.19.2)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@1.5.0(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)'
       vite-plus:
         specifier: 'catalog:'
         version: 1.5.0(@types/node@24.19.2)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.0)(terser@5.51.2)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+      zod-validation-error:
+        specifier: ^5.0.0
+        version: 5.0.0(zod@4.6.7)
 
   packages/validator:
     dependencies:

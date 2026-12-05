@@ -7,25 +7,14 @@ export default defineConfig({
     // A build for Node, not the browser: `node:*` modules stay imports
     // instead of being replaced by empty browser stubs.
     ssr: resolve(__dirname, "src/index.ts"),
-    rollupOptions: {
-      external: [
-        "@commander-js/extra-typings",
-        "@deconz-community/ddf-bundler",
-        "@deconz-community/ddf-validator",
-        "base64-js",
-        "chalk",
-        "commander",
-        "fast-glob",
-        "ora",
-        "zod",
-        "zod-validation-error",
-      ],
-    },
     lib: {
       entry: resolve(__dirname, "src/index.ts"),
       formats: ["es"],
     },
   },
+  // Every dependency goes in the bundle: Node resolves and loads one file
+  // instead of a hundred from node_modules, a third of the startup time.
+  ssr: { noExternal: true },
   resolve: {
     mainFields: ["module", "jsnext:main", "jsnext"],
     alias: {

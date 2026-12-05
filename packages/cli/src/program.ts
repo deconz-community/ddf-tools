@@ -20,7 +20,7 @@ import { writeFailure } from "./core/output";
 import { removedCommand, UPLOAD_REMOVED } from "./core/removed";
 import { processRuntime, type CliRuntime } from "./core/runtime";
 import { gatewayGroup } from "./gateway/group";
-import { createGroupCommand } from "./generator/group";
+import { createGroupCommand, createGroupPlaceholder, type EndpointGroup } from "./generator/group";
 import { settingsCommand } from "./settings";
 import { storeGroup } from "./store/group";
 import { validateCommand } from "./validate";
@@ -44,8 +44,32 @@ Exit codes:
   6  Partial success
   7  watch --until: the condition was not met before --timeout or --count`;
 
-/** The whole `ddf-tools` command tree for one run. */
-export function createProgram(context: CliContext): Command {
+const GROUPS = [storeGroup, gatewayGroup];
+
+/** Whether `args` may run a command of `group`: one of them names it (`store`, `gw`). */
+function namesGroup(group: EndpointGroup, args: string[]) {
+  const end = args.indexOf("--");
+  const names = [group.name, ...(group.aliases ?? [])];
+  return (end < 0 ? args : args.slice(0, end)).some((arg) => names.includes(arg));
+}
+
+/**
+ * The `ddf-tools` command for `group`. Generating a group's hundred commands
+ * is the slowest part of startup: when `args` is given and does not name the
+ * group, only its name and description are built, which is all the root help
+ * shows.
+ */
+function groupCommand(group: EndpointGroup, context: CliContext, args?: string[]): Command {
+  return !args || namesGroup(group, args)
+    ? createGroupCommand(group, context)
+    : createGroupPlaceholder(group);
+}
+
+/**
+ * The `ddf-tools` command tree for one run. Given the run's `args`, the
+ * command groups they do not name are left empty (see `groupCommand`).
+ */
+export function createProgram(context: CliContext, args?: string[]): Command {
   const program = new TypedCommand()
     .name("ddf-tools")
     .version(packageDefinition.version, "--version")
@@ -64,8 +88,7 @@ export function createProgram(context: CliContext): Command {
   root.addCommand(removedCommand("upload", UPLOAD_REMOVED("upload")), { hidden: true });
   root.addCommand(authCommand(context, [gatewayAuthTarget, storeAuthTarget]));
   root.addCommand(settingsCommand(context));
-  root.addCommand(createGroupCommand(storeGroup, context));
-  root.addCommand(createGroupCommand(gatewayGroup, context));
+  for (const group of GROUPS) root.addCommand(groupCommand(group, context, args));
   return root;
 }
 
@@ -77,8 +100,12 @@ export function createProgram(context: CliContext): Command {
 export async function runCli(argv: string[], runtime: CliRuntime = processRuntime()) {
   const context = createContext(runtime);
   const args = argv.slice(2);
-  const program = createProgram(context);
+  let program = createProgram(context, args);
   const guessed = await guessOutputFormat(context, program, args);
+  // The JSON catalogue describes every command: it needs the whole tree.
+  if (guessed === "json" && !GROUPS.every((group) => namesGroup(group, args))) {
+    program = createProgram(context);
+  }
 
   walk(program, (command) => {
     command.exitOverride();

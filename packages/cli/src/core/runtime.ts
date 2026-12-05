@@ -68,7 +68,11 @@ export function processRuntime(): CliRuntime {
     discoverSsdp: async (options) =>
       (await import("@deconz-community/api-client/gateway/node")).discoverSsdp(options),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    WebSocket: globalThis.WebSocket,
+    // Read on use: the first read of `globalThis.WebSocket` loads undici,
+    // about 100 ms at startup that only `watch` needs.
+    get WebSocket() {
+      return globalThis.WebSocket;
+    },
     now: () => new Date(),
     setTimer: (ms, callback) => {
       const timer = setTimeout(callback, ms);

@@ -631,6 +631,16 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
  * Builds `<group>` and its commands: one subcommand per module that has at
  * least one generated endpoint, plus `api`.
  */
+/**
+ * `group` without its commands: its name, description and options, as the
+ * root help lists it. For a run that does not reach the group.
+ */
+export function createGroupPlaceholder(group: EndpointGroup): Command {
+  const root = new Command(group.name).description(group.description);
+  if (group.aliases) root.aliases(group.aliases);
+  return addGroupOptions(root, group);
+}
+
 export function createGroupCommand(group: EndpointGroup, context: CliContext): Command {
   const root = new Command(group.name).description(group.description);
   if (group.aliases) root.aliases(group.aliases);
