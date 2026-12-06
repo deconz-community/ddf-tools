@@ -1,6 +1,6 @@
 /**
  * Touchlink: finds lights close to the gateway, even in another network, to
- * identify or reset them. Checked against `deconz-rest-plugin` at `c12ae71`.
+ * identify or reset them. Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

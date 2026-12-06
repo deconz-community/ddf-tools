@@ -1,6 +1,6 @@
 /**
  * Scenes: light states saved in a group, recalled together. A scene id is only
- * unique within its group. Checked against `deconz-rest-plugin` at `c12ae71`.
+ * unique within its group. Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

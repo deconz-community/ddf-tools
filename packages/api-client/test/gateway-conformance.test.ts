@@ -24,7 +24,7 @@ const pluginDir = resolve(import.meta.dirname, "../../../lib/deconz-rest-plugin"
 const endpointsDir = resolve(import.meta.dirname, "../src/gateway/endpoints");
 
 /** The plugin commit the endpoint modules were checked against. */
-const PLUGIN_COMMIT = "c12ae71";
+const PLUGIN_COMMIT = "497fe78";
 
 const modules = {
   config: gateway.config,

@@ -1,7 +1,7 @@
 /**
  * Resource links: named groups of resources (rules, sensors, scenes…) that an
  * app creates together, so it can find or delete them as one.
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

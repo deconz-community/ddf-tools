@@ -1,6 +1,6 @@
 /**
  * Response schemas of the gateway endpoints, checked against
- * `deconz-rest-plugin` at `c12ae71`.
+ * `deconz-rest-plugin` at `497fe78`.
  *
  * Responses are checked permissively: a mismatch is reported through
  * `onResponseMismatch` and the data is returned anyway. The top level of each

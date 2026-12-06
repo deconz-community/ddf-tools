@@ -1,7 +1,7 @@
 /**
  * Devices, the physical nodes behind lights and sensors, with their DDF. The
  * plugin calls this API « unstable ».
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

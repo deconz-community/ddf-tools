@@ -1,6 +1,6 @@
 /**
  * The DDF bundles the gateway holds: their descriptors, download and upload.
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

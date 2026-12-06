@@ -1,6 +1,6 @@
 /**
  * What the gateway can still hold.
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { defineEndpoint } from "../../core/endpoint.js";
 import { capabilitiesSchema } from "../schemas.js";

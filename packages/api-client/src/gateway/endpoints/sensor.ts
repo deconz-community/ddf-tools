@@ -1,7 +1,7 @@
 /**
  * Sensors: switches, motion, temperature, thermostats and other inputs, plus
  * the virtual (CLIP) sensors applications create. Checked against
- * `deconz-rest-plugin` at `c12ae71`.
+ * `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

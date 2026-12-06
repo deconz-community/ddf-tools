@@ -2,7 +2,7 @@
  * Alarm systems: their configuration, the devices that arm or trigger them,
  * and their arm modes. The plugin creates the first one itself; it cannot be
  * created through the API (501).
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

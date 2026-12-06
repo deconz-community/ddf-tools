@@ -1,6 +1,6 @@
 /**
  * Information the gateway provides for its settings. Checked against
- * `deconz-rest-plugin` at `c12ae71`.
+ * `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

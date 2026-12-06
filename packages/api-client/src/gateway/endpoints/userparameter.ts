@@ -1,7 +1,7 @@
 /**
  * User parameters: values an application stores on the gateway (Phoscon keeps
  * its settings there). A value is stored as the JSON text it was sent as, and
- * returned as that text. Checked against `deconz-rest-plugin` at `c12ae71`.
+ * returned as that text. Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

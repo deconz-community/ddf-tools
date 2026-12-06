@@ -1,6 +1,6 @@
 /**
  * Groups of lights, commanded together. Their scenes are in the `scene`
- * module. Checked against `deconz-rest-plugin` at `c12ae71`.
+ * module. Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

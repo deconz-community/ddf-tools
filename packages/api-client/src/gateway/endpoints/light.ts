@@ -1,6 +1,6 @@
 /**
  * Lights: every device the gateway drives as a light (bulbs, plugs, covers,
- * sirens…). Checked against `deconz-rest-plugin` at `c12ae71`.
+ * sirens…). Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint } from "../../core/endpoint.js";

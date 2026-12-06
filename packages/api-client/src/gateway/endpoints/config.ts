@@ -1,6 +1,6 @@
 /**
  * The gateway's configuration, its API keys and its maintenance actions.
- * Checked against `deconz-rest-plugin` at `c12ae71`.
+ * Checked against `deconz-rest-plugin` at `497fe78`.
  */
 import { z } from "zod";
 import { defineEndpoint, type ParamDefinitions } from "../../core/endpoint.js";
