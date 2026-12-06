@@ -12,6 +12,7 @@ import {
   addOutputOptions,
   addReadOnlyOption,
   addVerboseOption,
+  commandLineOption,
   createContext,
   guessOutputFormat,
   type CliContext,
@@ -81,6 +82,11 @@ export function createProgram(context: CliContext, args?: string[]): Command {
   addReadOnlyOption(program as unknown as Command);
   addVerboseOption(program as unknown as Command);
   (program as unknown as Command).addOption(gatewayOption());
+  // `--show-secrets` is given at any level of the command line.
+  (program as unknown as Command).hook("preAction", async (_root, action) => {
+    context.redactor.show = commandLineOption<boolean>(action, "showSecrets") === true;
+    await context.redactor.load();
+  });
 
   const root = program as unknown as Command;
   root.addHelpText("after", EXIT_CODES_HELP);
@@ -141,7 +147,14 @@ export async function runCli(argv: string[], runtime: CliRuntime = processRuntim
       if (guessed !== "json") return ExitCode.usage;
     }
     const failure = toFailure(error);
-    writeFailure(runtime, context.format ?? guessed, failure);
+    // Through the context's runtime, which redacts the secrets of the message.
+    // A failure before the command ran (`preAction`) still honours `--show-secrets`.
+    const end = args.indexOf("--");
+    if ((end < 0 ? args : args.slice(0, end)).includes("--show-secrets")) {
+      context.redactor.show = true;
+    }
+    await context.redactor.load();
+    writeFailure(context.runtime, context.format ?? guessed, failure);
     return failure.exitCode;
   }
 }

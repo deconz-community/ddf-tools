@@ -303,7 +303,10 @@ export function invocation(command: Command, context: CliContext): Invocation {
 }
 
 function showSecretsOption() {
-  return new Option("--show-secrets", "Print secret fields (private_key…) instead of masking them");
+  return new Option(
+    "--show-secrets",
+    "Print secret fields (private_key…) and other secrets instead of masking them",
+  );
 }
 
 /** Whether `--body` was given inline, where a secret would show in the shell history. */
@@ -434,7 +437,10 @@ function endpointCommand(
         });
         return;
       }
-      const shown = self.getOptionValue("showSecrets") === true ? data : maskSecrets(data, secrets);
+      const shown =
+        commandLineOption<boolean>(self, "showSecrets") === true
+          ? data
+          : maskSecrets(data, secrets);
       writeResult(runtime, format, shown, { columns: endpoint.display?.columns });
     });
   });
@@ -626,7 +632,10 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
         if (rawPath && isEmptySuccess(error)) return null;
         throw error;
       });
-      const shown = self.getOptionValue("showSecrets") === true ? data : maskSecrets(data, secrets);
+      const shown =
+        commandLineOption<boolean>(self, "showSecrets") === true
+          ? data
+          : maskSecrets(data, secrets);
       writeResult(runtime, "json", shown ?? null);
     });
   });

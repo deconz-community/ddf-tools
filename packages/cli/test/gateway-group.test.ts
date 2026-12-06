@@ -273,7 +273,7 @@ describe("gateway response mismatch", () => {
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toBe(
-      `Warning: the response of GET ${gwUrl}/api/${FAKE_API_KEY}/lights does not match its schema (1 difference). Run with --verbose for the details.\n`,
+      `Warning: the response of GET ${gwUrl}/api/<redacted>/lights does not match its schema (1 difference). Run with --verbose for the details.\n`,
     );
   });
 
@@ -288,7 +288,7 @@ describe("gateway response mismatch", () => {
       const result = await cli([...args], { env });
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr, args.join(" ")).toBe(
-        `Warning: the response of GET ${gwUrl}/api/${FAKE_API_KEY}/lights does not match its schema (1 difference):\n  - 1.unknownkey: Unrecognized key\n`,
+        `Warning: the response of GET ${gwUrl}/api/<redacted>/lights does not match its schema (1 difference):\n  - 1.unknownkey: Unrecognized key\n`,
       );
     }
   });

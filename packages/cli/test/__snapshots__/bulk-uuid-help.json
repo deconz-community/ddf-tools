@@ -25,6 +25,12 @@
       "type": "boolean"
     },
     {
+      "flags": "--show-secrets",
+      "name": "--show-secrets",
+      "description": "Print secrets instead of redacting them",
+      "type": "boolean"
+    },
+    {
       "flags": "--output <format>",
       "name": "--output",
       "description": "Output format (default: DDF_OUTPUT, then settings, then human)",

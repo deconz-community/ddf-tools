@@ -821,6 +821,12 @@
       "type": "boolean"
     },
     {
+      "flags": "--show-secrets",
+      "name": "--show-secrets",
+      "description": "Print secrets instead of redacting them",
+      "type": "boolean"
+    },
+    {
       "flags": "--verbose",
       "name": "--verbose",
       "description": "Print the details of warnings (also DDF_VERBOSE=1)",

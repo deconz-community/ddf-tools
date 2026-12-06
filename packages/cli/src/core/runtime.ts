@@ -104,6 +104,20 @@ export function canPrompt(runtime: CliRuntime): boolean {
   return runtime.isTTY.stdin && runtime.isTTY.stderr;
 }
 
+const SECRETS_READ = new WeakMap<CliRuntime, Set<string>>();
+
+/** The secrets `runtime` read on stdin or asked for, which errors and warnings redact. */
+export function secretsRead(runtime: CliRuntime): Set<string> {
+  let secrets = SECRETS_READ.get(runtime);
+  if (!secrets) SECRETS_READ.set(runtime, (secrets = new Set()));
+  return secrets;
+}
+
+/** Makes `wrapper`, a runtime built on `base`, share the secrets `base` read. */
+export function shareSecretsRead(wrapper: CliRuntime, base: CliRuntime) {
+  SECRETS_READ.set(wrapper, secretsRead(base));
+}
+
 /**
  * Reads a secret piped on stdin for `flag` (`--token-stdin`…), without its
  * surrounding whitespace. Nothing on stdin is a usage error.
@@ -117,5 +131,6 @@ export async function readStdinSecret(runtime: CliRuntime, flag: string): Promis
       "empty_secret",
     );
   }
+  secretsRead(runtime).add(value);
   return value;
 }

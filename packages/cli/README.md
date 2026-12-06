@@ -403,6 +403,12 @@ options and the JSON Schema of `--body`).
 `kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
 calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload` and `bulk uuid`. It cannot be saved in the settings.
 
+#### Secrets in the output
+
+The API keys and tokens of the run (from `DDF_GATEWAY_API_KEY`, `DDF_STORE_TOKEN`, the saved
+config, stdin or a prompt) are replaced with `<redacted>` in errors and warnings.
+`--show-secrets` prints them as they are.
+
 #### Schema warnings
 
 When a store or gateway response does not match the schema the CLI expects (a key a newer
@@ -410,8 +416,8 @@ deCONZ added…), the command still succeeds and a warning on stderr, in yellow 
 gives the number of differences. `--verbose` or `DDF_VERBOSE=1` lists each of them:
 
 ```text
-Warning: the response of GET http://gateway/api/<key>/lights does not match its schema (1 difference):
-  - 1.nwkaddress: Unrecognized key
+Warning: the response of GET http://gateway/api/<redacted>/lights does not match its schema (1 difference):
+  - 1.unknownkey: Unrecognized key
 ```
 
 #### Settings
