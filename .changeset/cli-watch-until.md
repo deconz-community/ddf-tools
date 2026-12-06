@@ -1,7 +1,0 @@
----
-"@deconz-community/cli": major
----
-
-Add `--until <expr>` to every `watch` command, `gateway watch` included: the watch stops at the first event that meets the condition, which is the last line printed, with exit code 0 (`gw sensor watch "Kitchen switch" --until "state.buttonevent=1002|2002" --timeout 60s`). A condition is `path[operator value]`: a dotted path into the event as received (`e`, `r`, `id`, `state.buttonevent`; a number indexes an array), then `=`, `!=`, `<`, `<=`, `>` or `>=` (the last four on numbers only), or the path alone to test that the field is present. `a|b` matches either value, `\|` and `\,` are a literal `|` and `,`, and a repeated `--until` requires every condition on the same event. A value is a number, `true`/`false` or `null` as written, otherwise text, and matches only a field of the same type, except that a number also matches the same text (`id=5` matches the `"id": "5"` deCONZ sends). Snapshots, the resource printed by `--merged` and the events the filters leave out are never tested; `--count` counts the event that meets the condition, and `--until` wins when both stop on it.
-
-New exit code 7: `--timeout` or `--count` came before the condition, with `{ "error": { "kind": "until-not-met", … } }` on stderr and a hint that mentions a possible loss of events after a reconnection. A malformed condition exits 2 before connecting, with the grammar in the hint; on `<module> watch`, a path the module's events do not have gets a warning on stderr. `ddf-tools --help` lists the exit codes, 0 to 7.
