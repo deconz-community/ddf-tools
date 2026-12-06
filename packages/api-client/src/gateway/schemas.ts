@@ -116,6 +116,7 @@ const deviceAttributes = {
   productname: z.string().optional(),
   lastannounced: z.string().nullable().optional(),
   lastseen: z.string().nullable().optional(),
+  nwkaddress: z.string().optional(),
   etag: z.string().optional(),
   capabilities: values.optional(),
   config: values.optional(),

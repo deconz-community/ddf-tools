@@ -54,9 +54,7 @@ describe("recorded gateway fixture", () => {
       await expect(client.request(device.get, { uniqueid })).resolves.toMatchObject({ uniqueid });
     }
 
-    expect(mismatches.filter((m) => m.issues.some((i) => i.code !== "unrecognized_keys"))).toEqual(
-      [],
-    );
+    expect(mismatches.map(({ url, issues }) => ({ url, issues }))).toEqual([]);
   });
 
   it("every recorded websocket event parses", () => {
