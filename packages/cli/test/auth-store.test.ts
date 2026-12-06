@@ -175,23 +175,33 @@ describe("no secret on the command line", () => {
     return leaves;
   }
 
-  it("has no --token, --password, --private-key or --api-key option under auth and store", async () => {
-    const { cli } = await setup();
+  // It runs the CLI once per command of the tree (27 runs): on a slow or busy
+  // machine that takes longer than the default 5 seconds.
+  it(
+    "has no --token, --password, --private-key or --api-key option under auth and store",
+    {
+      timeout: 20_000,
+    },
+    async () => {
+      const { cli } = await setup();
 
-    const leaves = [
-      ...(await leafCommands(cli, ["auth"])),
-      ...(await leafCommands(cli, ["store"])),
-    ];
+      const leaves = [
+        ...(await leafCommands(cli, ["auth"])),
+        ...(await leafCommands(cli, ["store"])),
+      ];
 
-    expect(leaves.length).toBeGreaterThan(10);
-    for (const leaf of leaves) {
-      for (const name of optionNames(leaf)) {
-        expect(name, String(leaf.command)).not.toMatch(/^--(token|password|private-key|api-key)$/);
+      expect(leaves.length).toBeGreaterThan(10);
+      for (const leaf of leaves) {
+        for (const name of optionNames(leaf)) {
+          expect(name, String(leaf.command)).not.toMatch(
+            /^--(token|password|private-key|api-key)$/,
+          );
+        }
       }
-    }
-    const given = await cli(["auth", "login", "--store", "--token", "ddf_x", "--json"]);
-    expect(given.code).toBe(2);
-  });
+      const given = await cli(["auth", "login", "--store", "--token", "ddf_x", "--json"]);
+      expect(given.code).toBe(2);
+    },
+  );
 });
 
 describe("auth list|status|switch|logout|token --store", () => {
