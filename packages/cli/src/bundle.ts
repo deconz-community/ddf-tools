@@ -414,6 +414,8 @@ export function bundleCommand(context: CliContext): Command {
           verbose: isVerbose(self, runtime.env),
         });
         progress.start(`Uploading ${plural(built.length, "bundle")} to ${target.url}`);
+        // One bundle is one request; more may take several.
+        context.dry.final = built.length === 1;
         try {
           results = await publishBundles(
             client,

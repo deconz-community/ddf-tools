@@ -1,5 +1,6 @@
 import { Option, type Command } from "commander";
 import { configDirectory, openConfigFile, outputFormats, type ConfigFile } from "./config";
+import { addDryOption, createDryRun, type DryRun } from "./dry";
 import { addShowSecretsOption, createRedactor, redactingRuntime, type Redactor } from "./redact";
 import type { OutputFormat, Settings } from "./config";
 import { CliError, ExitCode, usageError } from "./errors";
@@ -13,20 +14,28 @@ export interface CliContext {
   settings(): Promise<Settings>;
   /** The output format a failure is reported in; set once a command has resolved it. */
   format: OutputFormat | undefined;
-  /** Redacts the run's secrets from stderr: errors and warnings. */
+  /** `--dry`: `runtime` and `config` print what they would send or write, then stop the run. */
+  readonly dry: DryRun;
+  /** Redacts the run's secrets from stderr and from the `--dry` output. */
   readonly redactor: Redactor;
 }
 
 export function createContext(base: CliRuntime): CliContext {
   let settings: Promise<Settings> | undefined;
-  const config = openConfigFile(configDirectory(base));
-  const redactor = createRedactor(base, config);
-  const runtime = redactingRuntime(base, redactor);
+  const baseConfig = openConfigFile(configDirectory(base));
+  const redactor = createRedactor(base, baseConfig);
+  const { dry, runtime, config } = createDryRun(
+    redactingRuntime(base, redactor),
+    baseConfig,
+    redactor,
+    () => context.format,
+  );
   const context: CliContext = {
     runtime,
     config,
     settings: () => (settings ??= config.read().then((saved) => saved.settings)),
     format: undefined,
+    dry,
     redactor,
   };
   return context;
@@ -44,11 +53,16 @@ export function addOutputOptions(command: Command): Command {
   return command.addOption(output).addOption(new Option("--json", "Shortcut for --output json"));
 }
 
-/** `--read-only`: refuse anything that writes to a remote API. Comes with `--show-secrets`. */
+/**
+ * `--read-only`: refuse anything that writes to a remote API. Comes with
+ * `--dry`, which sends nothing at all, and `--show-secrets`.
+ */
 export function addReadOnlyOption(command: Command): Command {
   return addShowSecretsOption(
-    command.addOption(
-      new Option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)"),
+    addDryOption(
+      command.addOption(
+        new Option("--read-only", "Refuse every remote write (also DDF_READ_ONLY=1)"),
+      ),
     ),
   );
 }
@@ -179,9 +193,17 @@ export function isVerbose(command: Command, env: CliRuntime["env"]): boolean {
   return commandLineOption<boolean>(command, "verbose") === true || envFlag(env.DDF_VERBOSE);
 }
 
-/** Throws the read-only refusal when `--read-only` or `DDF_READ_ONLY` is set. */
+/** `--dry` anywhere on the command line. */
+export function isDry(command: Command): boolean {
+  return commandLineOption<boolean>(command, "dry") === true;
+}
+
+/**
+ * Throws the read-only refusal when `--read-only` or `DDF_READ_ONLY` is set.
+ * A dry run writes nothing, so read-only mode lets it through.
+ */
 export function assertWritable(command: Command, env: CliRuntime["env"], action: string) {
-  if (!isReadOnly(command, env)) return;
+  if (!isReadOnly(command, env) || isDry(command)) return;
   throw new CliError({
     exitCode: ExitCode.usage,
     kind: "policy",

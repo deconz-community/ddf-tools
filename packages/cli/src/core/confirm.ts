@@ -1,5 +1,5 @@
 import { Option, type Command } from "commander";
-import { commandLineOption } from "./context";
+import { commandLineOption, isDry } from "./context";
 import { usageError } from "./errors";
 import { canPrompt, type CliRuntime } from "./runtime";
 
@@ -16,9 +16,10 @@ export function addYesOption(command: Command): Command {
 /**
  * Asks the human before a destructive action. `--yes` skips the question;
  * without a terminal, `--yes` is required. A refusal fails with code 2.
+ * A dry run destroys nothing, so it is not asked.
  */
 export async function confirmDestructive(runtime: CliRuntime, command: Command, action: string) {
-  if (commandLineOption<boolean>(command, "yes")) return;
+  if (commandLineOption<boolean>(command, "yes") || isDry(command)) return;
   if (!canPrompt(runtime)) {
     throw usageError(
       `${action} cannot be undone and needs confirmation.`,

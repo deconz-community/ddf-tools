@@ -70,6 +70,8 @@ export function ddfUploadCommand(context: CliContext, options: DdfUploadOptions)
       assertWritable(self, runtime.env, "upload bundles to the gateway");
       const bundles = await Promise.all(files.map((file) => readFile(runtime.cwd, file)));
       const client = await options.connect(self);
+      // One request per file.
+      context.dry.final = bundles.length === 1;
       const { results } = await uploadBundles(client, bundles);
       if (format === "json") writeResult(runtime, "json", { results });
       else {

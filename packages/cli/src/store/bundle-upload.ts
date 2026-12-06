@@ -61,6 +61,8 @@ export function bundleUploadCommand(context: CliContext, options: BundleUploadOp
       const state = self.getOptionValue("state") as StoreUploadState;
       const files = await collectBundleFiles(paths, runtime.cwd);
       const client = await options.connect(self);
+      // One file is one request; more may take several.
+      context.dry.final = files.length === 1;
       const results = await publishBundles(
         client,
         files.map(({ file, path: absolute }) => ({

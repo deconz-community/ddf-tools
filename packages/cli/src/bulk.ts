@@ -134,6 +134,8 @@ export function bulkUuidCommand(context: CliContext): Command {
           token: target.token,
           fetch: runtime.fetch,
         });
+        // One request reserves every UUID.
+        context.dry.final = true;
         const { uuids } = await client.request(uuid.generate, { count: toEdit.length });
         for (const [index, { file, content }] of toEdit.entries()) {
           const value = uuids[index]!;

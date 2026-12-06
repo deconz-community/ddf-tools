@@ -424,11 +424,15 @@ function endpointCommand(
       for (const { param, definition } of plan.positionals) {
         const value = params[param];
         if (!definition.resource || !client.resolve || typeof value !== "string") continue;
+        // A dry run takes an id as given: checking it would need the list's response.
+        if (context.dry.enabled && /^\d+$/.test(value)) continue;
         params[param] = await client.resolve(definition.resource, value, {
           params,
           exact: endpoint.destructive,
         });
       }
+      // Names are resolved: this request is the command's only one left.
+      context.dry.final = true;
       const data = await client.request(endpoint, params, { raw: false });
       if (binary) {
         await saveDownload(runtime, format, data as Blob, {
@@ -627,6 +631,7 @@ function apiCommand(group: EndpointGroup, context: CliContext, secrets: Set<stri
       const client = await group.connect(invocation(self, context));
       if (rawPath)
         endpoint = { ...endpoint, path: client.rawPath?.(endpoint.path) ?? endpoint.path };
+      context.dry.final = true;
       const data = await client.request(endpoint, params, { raw }).catch((error: unknown) => {
         // A raw path cannot know its response type: an empty success (204) is `null`.
         if (rawPath && isEmptySuccess(error)) return null;

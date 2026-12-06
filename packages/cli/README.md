@@ -403,11 +403,36 @@ options and the JSON Schema of `--body`).
 `kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
 calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload` and `bulk uuid`. It cannot be saved in the settings.
 
+#### Dry run
+
+`--dry`, at any level of the command line, prints the HTTP request a command would send (method,
+URL, headers and body) instead of sending it, then stops with exit code 0. A command that only
+writes the config (`settings set`, `auth switch`…) prints `Would write <path>` instead.
+
+```text
+$ ddf-tools gw light set-state 1 --on --dry
+PUT http://gateway/api/<redacted>/lights/1/state
+accept: application/vnd.ddel.v1.1
+content-type: application/json
+
+{
+  "on": true
+}
+```
+
+When the command needs the response of that request to go on (a light given by its name is first
+looked up in `GET /lights`, an upload of several files…), only that first request is printed, and a
+warning on stderr says the next ones are not shown. With `--json`, the output is
+`{ "dry": true, "complete": <boolean>, "request": { method, url, headers, body } }`, where
+`complete` is `false` in that case. A dry run sends nothing, so `--read-only` lets it through and a
+destructive command does not ask for confirmation.
+
 #### Secrets in the output
 
 The API keys and tokens of the run (from `DDF_GATEWAY_API_KEY`, `DDF_STORE_TOKEN`, the saved
-config, stdin or a prompt) are replaced with `<redacted>` in errors and warnings.
-`--show-secrets` prints them as they are.
+config, stdin or a prompt) are replaced with `<redacted>` in errors, warnings and the `--dry`
+output, and `Authorization` headers are always redacted there. `--show-secrets` prints them as
+they are.
 
 #### Schema warnings
 

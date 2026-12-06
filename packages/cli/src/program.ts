@@ -15,6 +15,7 @@ import {
   commandLineOption,
   createContext,
   guessOutputFormat,
+  isDry,
   type CliContext,
 } from "./core/context";
 import { ExitCode, toFailure } from "./core/errors";
@@ -82,8 +83,9 @@ export function createProgram(context: CliContext, args?: string[]): Command {
   addReadOnlyOption(program as unknown as Command);
   addVerboseOption(program as unknown as Command);
   (program as unknown as Command).addOption(gatewayOption());
-  // `--show-secrets` is given at any level of the command line.
+  // `--dry` and `--show-secrets` are given at any level of the command line.
   (program as unknown as Command).hook("preAction", async (_root, action) => {
+    context.dry.enabled = isDry(action);
     context.redactor.show = commandLineOption<boolean>(action, "showSecrets") === true;
     await context.redactor.load();
   });
@@ -140,6 +142,8 @@ export async function runCli(argv: string[], runtime: CliRuntime = processRuntim
     await program.parseAsync(argv, { from: "node" });
     return ExitCode.success;
   } catch (error) {
+    // The dry run printed what it stopped on: that is its success.
+    if (context.dry.stopped) return ExitCode.success;
     if (error instanceof CommanderError) {
       // `--help`, `--version` and `help <command>`.
       if (error.exitCode === 0) return ExitCode.success;

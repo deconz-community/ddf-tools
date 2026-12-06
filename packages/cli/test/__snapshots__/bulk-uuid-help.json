@@ -25,6 +25,12 @@
       "type": "boolean"
     },
     {
+      "flags": "--dry",
+      "name": "--dry",
+      "description": "Print the HTTP request instead of sending it, then stop (secrets are redacted)",
+      "type": "boolean"
+    },
+    {
       "flags": "--show-secrets",
       "name": "--show-secrets",
       "description": "Print secrets instead of redacting them",
