@@ -261,7 +261,7 @@ describe("gateway response mismatch", () => {
     const lights = context.gateway.plugin.get("/lights") as Record<string, object>;
     context.gateway.plugin.set("/lights", {
       ...lights,
-      "1": { ...lights["1"], nwkaddress: "0x78C4" },
+      "1": { ...lights["1"], unknownkey: "0x78C4" },
     });
     return context;
   }
@@ -288,7 +288,7 @@ describe("gateway response mismatch", () => {
       const result = await cli([...args], { env });
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr, args.join(" ")).toBe(
-        `Warning: the response of GET ${gwUrl}/api/${FAKE_API_KEY}/lights does not match its schema (1 difference):\n  - 1.nwkaddress: Unrecognized key\n`,
+        `Warning: the response of GET ${gwUrl}/api/${FAKE_API_KEY}/lights does not match its schema (1 difference):\n  - 1.unknownkey: Unrecognized key\n`,
       );
     }
   });
@@ -298,14 +298,14 @@ describe("gateway response mismatch", () => {
     const lights = gateway.plugin.get("/lights") as Record<string, object>;
     gateway.plugin.set("/lights", {
       ...lights,
-      "2": { ...lights["2"], name: 42, nwkaddress: "0x78C4", zclversion: 3 },
+      "2": { ...lights["2"], name: 42, unknownkey: "0x78C4", zclversion: 3 },
     });
 
     const result = await cli(["gw", "light", "list", "--verbose"]);
 
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toContain("(3 differences):\n");
-    expect(result.stderr).toContain("  - 2.nwkaddress: Unrecognized key\n");
+    expect(result.stderr).toContain("  - 2.unknownkey: Unrecognized key\n");
     expect(result.stderr).toContain("  - 2.zclversion: Unrecognized key\n");
     expect(result.stderr).toMatch(
       / {2}- 2\.name: Invalid input: expected string, received number\n/,
