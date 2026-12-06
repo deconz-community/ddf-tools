@@ -65,6 +65,12 @@
       "type": "boolean"
     },
     {
+      "flags": "--verbose",
+      "name": "--verbose",
+      "description": "Print the details of warnings (also DDF_VERBOSE=1)",
+      "type": "boolean"
+    },
+    {
       "flags": "--file-modified-method <method>",
       "name": "--file-modified-method",
       "description": "Method to use to get the last modified date of the files (gitlog, mtime, ctime)",

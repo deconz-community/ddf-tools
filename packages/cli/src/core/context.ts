@@ -44,6 +44,13 @@ export function addReadOnlyOption(command: Command): Command {
   );
 }
 
+/** `--verbose`: print the details of warnings, such as the differences of a response with its schema. */
+export function addVerboseOption(command: Command): Command {
+  return command.addOption(
+    new Option("--verbose", "Print the details of warnings (also DDF_VERBOSE=1)"),
+  );
+}
+
 /**
  * The value of an option given on the command line, looked up from `command`
  * up to the root: the closest level wins, so `store -s a bundle get -s b` uses `b`.
@@ -145,11 +152,22 @@ export async function guessOutputFormat(context: CliContext, program: Command, a
   }
 }
 
+/** An environment flag such as `DDF_READ_ONLY`: set, and neither empty, `0` nor `false`. */
+function envFlag(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase();
+  return (
+    normalized !== undefined && normalized !== "" && normalized !== "0" && normalized !== "false"
+  );
+}
+
 /** `--read-only` anywhere on the command line, or `DDF_READ_ONLY=1`. */
 export function isReadOnly(command: Command, env: CliRuntime["env"]): boolean {
-  if (commandLineOption<boolean>(command, "readOnly")) return true;
-  const value = env.DDF_READ_ONLY?.trim().toLowerCase();
-  return value !== undefined && value !== "" && value !== "0" && value !== "false";
+  return commandLineOption<boolean>(command, "readOnly") === true || envFlag(env.DDF_READ_ONLY);
+}
+
+/** `--verbose` anywhere on the command line, or `DDF_VERBOSE=1`. */
+export function isVerbose(command: Command, env: CliRuntime["env"]): boolean {
+  return commandLineOption<boolean>(command, "verbose") === true || envFlag(env.DDF_VERBOSE);
 }
 
 /** Throws the read-only refusal when `--read-only` or `DDF_READ_ONLY` is set. */

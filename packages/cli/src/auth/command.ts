@@ -4,6 +4,7 @@ import type { OutputFormat } from "../core/config";
 import {
   addOutputOptions,
   addReadOnlyOption,
+  addVerboseOption,
   assertWritable,
   commandLineOption,
   resolveOutputFormat,
@@ -52,6 +53,7 @@ const VERBS: Record<AuthVerb, { description: string; writes?: string }> = {
 function verbCommand(context: CliContext, verb: AuthVerb, targets: AuthTarget[]): Command {
   const { description, writes } = VERBS[verb];
   const command = addReadOnlyOption(addOutputOptions(new Command(verb).description(description)));
+  addVerboseOption(command);
   const declared = new Set<string>();
   for (const target of targets) {
     if (target.flag) command.addOption(new Option(`--${target.flag}`, target.description));
@@ -93,6 +95,7 @@ export function authCommand(context: CliContext, targets: AuthTarget[]): Command
       ),
     ),
   );
+  addVerboseOption(auth);
   for (const verb of Object.keys(VERBS) as AuthVerb[]) {
     auth.addCommand(verbCommand(context, verb, targets));
   }

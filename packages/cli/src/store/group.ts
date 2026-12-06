@@ -39,22 +39,24 @@ export function openStoreClient(options: {
   token?: string;
   fetch: typeof globalThis.fetch;
   warn: (message: string) => void;
+  /** Each difference with the schema in the warning. */
+  verbose?: boolean;
 }) {
-  const { warn, ...rest } = options;
+  const { warn, verbose, ...rest } = options;
   return createStoreClient({
     ...rest,
-    onResponseMismatch: warnResponseMismatch(warn),
+    onResponseMismatch: warnResponseMismatch(warn, verbose),
   });
 }
 
 /** The store client of one run: `-s`, `DDF_STORE_URL`, then the default account; its token if known. */
-async function connectStore({ option, env, fetch, warn, config }: Invocation) {
+async function connectStore({ option, env, fetch, warn, verbose, config }: Invocation) {
   const target = resolveStoreTarget({
     url: option<string>("storeUrl"),
     env,
     accounts: await readStoreAccounts(config),
   });
-  return openStoreClient({ baseUrl: target.url, token: target.token, fetch, warn });
+  return openStoreClient({ baseUrl: target.url, token: target.token, fetch, warn, verbose });
 }
 
 /**

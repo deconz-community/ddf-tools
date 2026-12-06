@@ -403,6 +403,17 @@ options and the JSON Schema of `--body`).
 `kind: "policy"`: every non-GET `store` command (`uuid generate` included), non-GET `store api`
 calls, `store bundle upload`, `auth login`, `auth logout`, `bundle --upload` and `bulk uuid`. It cannot be saved in the settings.
 
+#### Schema warnings
+
+When a store or gateway response does not match the schema the CLI expects (a key a newer
+deCONZ added…), the command still succeeds and a warning on stderr, in yellow on a terminal,
+gives the number of differences. `--verbose` or `DDF_VERBOSE=1` lists each of them:
+
+```text
+Warning: the response of GET http://gateway/api/<key>/lights does not match its schema (1 difference):
+  - 1.nwkaddress: Unrecognized key
+```
+
 #### Settings
 
 ```bash

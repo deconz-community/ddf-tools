@@ -1,4 +1,5 @@
 import type { ResponseMismatch } from "@deconz-community/api-client/gateway";
+import { toDotPath } from "zod/v4/core";
 import type { OutputFormat } from "./config";
 import type { Failure } from "./errors";
 import { colorEnabled, type CliRuntime } from "./runtime";
@@ -9,6 +10,7 @@ const DEFAULT_COLUMNS = ["id", "name", "type"];
 const bold = (text: string, color: boolean) => (color ? `\u001B[1m${text}\u001B[22m` : text);
 const red = (text: string, color: boolean) => (color ? `\u001B[31m${text}\u001B[39m` : text);
 const dim = (text: string, color: boolean) => (color ? `\u001B[2m${text}\u001B[22m` : text);
+const yellow = (text: string, color: boolean) => (color ? `\u001B[33m${text}\u001B[39m` : text);
 
 function scalar(value: unknown): string {
   if (value === undefined) return "";
@@ -141,15 +143,45 @@ export function writeNotice(runtime: CliRuntime, message: string) {
   runtime.stderr.write(`${message}\n`);
 }
 
-/** A warning for the human, on stderr. */
+/** A warning for the human, on stderr, in yellow on a terminal. */
 export function writeWarning(runtime: CliRuntime, message: string) {
-  writeNotice(runtime, `Warning: ${message}`);
+  writeNotice(runtime, yellow(`Warning: ${message}`, colorEnabled(runtime, "stderr")));
 }
 
-/** The `onResponseMismatch` of a CLI client: one warning per response that does not match its schema. */
-export function warnResponseMismatch(warn: (message: string) => void) {
-  return ({ method, url, issues }: ResponseMismatch) =>
+type SchemaIssue = ResponseMismatch["issues"][number];
+
+/**
+ * Where a difference is in the response, in zod's notation (`1.state.bri`,
+ * `alerts[0]`, `["a-b"]`), or `(root)` for the whole response.
+ */
+function issuePath(path: SchemaIssue["path"]) {
+  return path.length > 0 ? toDotPath(path) : "(root)";
+}
+
+/**
+ * The differences of a response with its schema, one per line: an unknown key
+ * is located by its own path (`1.nwkaddress: Unrecognized key`).
+ */
+function describeIssues(issues: SchemaIssue[]): string[] {
+  return issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map((key) => `${issuePath([...issue.path, key])}: Unrecognized key`)
+      : [`${issuePath(issue.path)}: ${issue.message}`],
+  );
+}
+
+/**
+ * The `onResponseMismatch` of a CLI client: one warning per response that does
+ * not match its schema, with each difference when `verbose`.
+ */
+export function warnResponseMismatch(warn: (message: string) => void, verbose = false) {
+  return ({ method, url, issues }: ResponseMismatch) => {
+    const differences = describeIssues(issues);
+    const summary = `the response of ${method} ${url} does not match its schema (${plural(differences.length, "difference")})`;
     warn(
-      `the response of ${method} ${url} does not match its schema (${issues.length} difference${issues.length === 1 ? "" : "s"}).`,
+      verbose
+        ? `${summary}:\n${differences.map((line) => `  - ${line}`).join("\n")}`
+        : `${summary}. Run with --verbose for the details.`,
     );
+  };
 }

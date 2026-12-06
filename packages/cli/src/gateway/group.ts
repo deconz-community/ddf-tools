@@ -45,7 +45,15 @@ const EVENT_SCHEMAS: Record<string, z.ZodType[]> = {
  * default profile chooses. Its websocket: `--websocket-url` >
  * `DDF_GATEWAY_WEBSOCKET_URL` > the profile's > deduced by the client.
  */
-export async function connectGateway({ option, env, fetch, warn, config, WebSocket }: Invocation) {
+export async function connectGateway({
+  option,
+  env,
+  fetch,
+  warn,
+  verbose,
+  config,
+  WebSocket,
+}: Invocation) {
   const target = requireGatewayTarget({
     profile: option<string>("gateway"),
     env,
@@ -63,7 +71,7 @@ export async function connectGateway({ option, env, fetch, warn, config, WebSock
     fetch,
     ...(websocketUrl ? { websocketUrl } : {}),
     ...(WebSocket ? { WebSocket } : {}),
-    onResponseMismatch: warnResponseMismatch(warn),
+    onResponseMismatch: warnResponseMismatch(warn, verbose),
   });
 }
 

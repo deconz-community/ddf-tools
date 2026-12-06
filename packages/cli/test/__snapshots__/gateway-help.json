@@ -819,6 +819,12 @@
       "name": "--read-only",
       "description": "Refuse every remote write (also DDF_READ_ONLY=1)",
       "type": "boolean"
+    },
+    {
+      "flags": "--verbose",
+      "name": "--verbose",
+      "description": "Print the details of warnings (also DDF_VERBOSE=1)",
+      "type": "boolean"
     }
   ]
 }

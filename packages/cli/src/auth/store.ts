@@ -1,5 +1,6 @@
 import { account, ApiError, auth, token } from "@deconz-community/api-client/store";
 import { Option } from "commander";
+import { isVerbose } from "../core/context";
 import { CliError, ExitCode, failureError, toFailure, usageError } from "../core/errors";
 import { writeNotice, writeResult, writeWarning } from "../core/output";
 import { canPrompt, readStdinSecret, type CliRuntime } from "../core/runtime";
@@ -124,7 +125,7 @@ function withCookies(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
 }
 
 /** Email and password → session → named token → session closed. Only the token is kept. */
-async function signInWithPassword(runtime: CliRuntime, url: string) {
+async function signInWithPassword(runtime: CliRuntime, url: string, verbose: boolean) {
   if (!canPrompt(runtime)) {
     throw usageError(
       "Signing in with an email and a password needs a terminal.",
@@ -135,7 +136,12 @@ async function signInWithPassword(runtime: CliRuntime, url: string) {
   const email = (await runtime.prompt("Email: ")).trim();
   const password = await runtime.prompt("Password: ", { secret: true });
   const warn = (message: string) => writeWarning(runtime, message);
-  const session = openStoreClient({ baseUrl: url, fetch: withCookies(runtime.fetch), warn });
+  const session = openStoreClient({
+    baseUrl: url,
+    fetch: withCookies(runtime.fetch),
+    warn,
+    verbose,
+  });
   const { user } = await session.request(auth.login, { email, password });
   try {
     const created = await session.request(token.create, {
@@ -148,20 +154,22 @@ async function signInWithPassword(runtime: CliRuntime, url: string) {
 }
 
 /** Checks an imported token with `GET /v1/me`, which also gives the username. */
-async function signInWithToken(runtime: CliRuntime, url: string) {
+async function signInWithToken(runtime: CliRuntime, url: string, verbose: boolean) {
   const secret = await readStdinSecret(runtime, "--token-stdin");
   const client = openStoreClient({
     baseUrl: url,
     token: secret,
     fetch: runtime.fetch,
     warn: (message) => writeWarning(runtime, message),
+    verbose,
   });
   const me = await client.request(account.get);
   return { token: secret, tokenName: null, username: me.username };
 }
 
-async function login({ context, format, option }: AuthCall) {
+async function login({ context, command, format, option }: AuthCall) {
   const { runtime, config } = context;
+  const verbose = isVerbose(command, runtime.env);
   // Only the URL is resolved here: the token is the one this login gets.
   const { url } = resolveStoreTarget({
     url: option<string>("url"),
@@ -175,8 +183,8 @@ async function login({ context, format, option }: AuthCall) {
     );
   }
   const signedIn = option<boolean>("tokenStdin")
-    ? await signInWithToken(runtime, url)
-    : await signInWithPassword(runtime, url);
+    ? await signInWithToken(runtime, url, verbose)
+    : await signInWithPassword(runtime, url, verbose);
 
   await updateStoreAccounts(config, (saved) => ({
     ...saved,
@@ -214,12 +222,13 @@ async function list({ context, format }: AuthCall) {
 }
 
 /** One credential checked online with `GET /v1/me`. */
-async function check(runtime: CliRuntime, credential: StoreCredential) {
+async function check(runtime: CliRuntime, credential: StoreCredential, verbose: boolean) {
   const client = openStoreClient({
     baseUrl: credential.url,
     token: credential.token,
     fetch: runtime.fetch,
     warn: (message) => writeWarning(runtime, message),
+    verbose,
   });
   try {
     const me = await client.request(account.get);
@@ -244,10 +253,13 @@ async function check(runtime: CliRuntime, credential: StoreCredential) {
  * Checks every credential online. Fails only on the default one: invalid
  * (code 3 on a rejected token) or unreachable (code 5, as every network failure).
  */
-async function status({ context, format }: AuthCall) {
+async function status({ context, command, format }: AuthCall) {
   const { runtime } = context;
+  const verbose = isVerbose(command, runtime.env);
   const credentials = credentialsOf(runtime.env, await readStoreAccounts(context.config));
-  const checks = await Promise.all(credentials.map((credential) => check(runtime, credential)));
+  const checks = await Promise.all(
+    credentials.map((credential) => check(runtime, credential, verbose)),
+  );
   const report = checks.map(({ credential, status, account, failure }) => {
     const { username: _, ...rest } = shown(credential);
     return {

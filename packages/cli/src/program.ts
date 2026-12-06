@@ -11,6 +11,7 @@ import { describeCommand } from "./core/catalogue";
 import {
   addOutputOptions,
   addReadOnlyOption,
+  addVerboseOption,
   createContext,
   guessOutputFormat,
   type CliContext,
@@ -78,6 +79,7 @@ export function createProgram(context: CliContext, args?: string[]): Command {
     .enablePositionalOptions();
   addOutputOptions(program as unknown as Command);
   addReadOnlyOption(program as unknown as Command);
+  addVerboseOption(program as unknown as Command);
   (program as unknown as Command).addOption(gatewayOption());
 
   const root = program as unknown as Command;

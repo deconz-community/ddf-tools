@@ -13,8 +13,10 @@ import { addYesOption, confirmDestructive } from "../core/confirm";
 import {
   addOutputOptions,
   addReadOnlyOption,
+  addVerboseOption,
   assertWritable,
   commandLineOption,
+  isVerbose,
   resolveOutputFormat,
   type CliContext,
 } from "../core/context";
@@ -74,6 +76,8 @@ export interface Invocation {
   fetch: CliRuntime["fetch"];
   /** Writes a warning for the human on stderr. */
   warn: (message: string) => void;
+  /** `--verbose` or `DDF_VERBOSE`: warnings carry their details. */
+  verbose: boolean;
   /** The saved config, where credentials live. */
   config: ConfigFile;
   /** The `WebSocket` class events are read with. */
@@ -185,11 +189,12 @@ function watchedModules(group: EndpointGroup): WatchedModule[] {
   return [...found.values()];
 }
 
-/** Options every command of the group accepts: the group's own, output and read-only. */
+/** Options every command of the group accepts: the group's own, output, read-only and verbose. */
 function addGroupOptions(command: Command, group: EndpointGroup) {
   for (const option of group.options()) command.addOption(option);
   addOutputOptions(command);
   addReadOnlyOption(command);
+  addVerboseOption(command);
   return command;
 }
 
@@ -291,6 +296,7 @@ export function invocation(command: Command, context: CliContext): Invocation {
     env: runtime.env,
     fetch: runtime.fetch,
     warn: (message) => writeWarning(runtime, message),
+    verbose: isVerbose(command, runtime.env),
     config: context.config,
     WebSocket: runtime.WebSocket,
   };

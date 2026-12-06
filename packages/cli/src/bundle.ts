@@ -19,6 +19,8 @@ import { createDateReader, FILE_MODIFIED_METHODS, type FileModifiedMethod } from
 import {
   addOutputOptions,
   addReadOnlyOption,
+  addVerboseOption,
+  isVerbose,
   assertWritable,
   resolveOutputFormat,
   type CliContext,
@@ -216,6 +218,7 @@ export function bundleCommand(context: CliContext): Command {
     hint: `Use --state <${STORE_UPLOAD_STATES.join("|")}>.`,
   });
   addReadOnlyOption(command);
+  addVerboseOption(command);
   command
     .option(
       "--file-modified-method <method>",
@@ -408,6 +411,7 @@ export function bundleCommand(context: CliContext): Command {
           token: target.token,
           fetch: runtime.fetch,
           warn: (message) => progress.warn(message),
+          verbose: isVerbose(self, runtime.env),
         });
         progress.start(`Uploading ${plural(built.length, "bundle")} to ${target.url}`);
         try {
