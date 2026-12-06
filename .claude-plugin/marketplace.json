@@ -9,7 +9,7 @@
       "name": "ddf-tools",
       "source": "./",
       "description": "Agent skills for the ddf-tools CLI: DDF files, store accounts, the DDF store and deCONZ gateways.",
-      "version": "1.22.1",
+      "version": "2.0.0",
       "license": "MIT",
       "homepage": "https://github.com/deconz-community/ddf-tools"
     }

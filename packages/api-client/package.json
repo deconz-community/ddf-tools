@@ -1,6 +1,6 @@
 {
   "name": "@deconz-community/api-client",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Typed clients for the DDF store and deCONZ gateway APIs",
   "keywords": [
     "api-client",
