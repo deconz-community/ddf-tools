@@ -4,6 +4,7 @@ import {
   config,
   createGatewayClient,
   light,
+  sensor,
   type ResponseMismatch,
 } from "../src/gateway/index.js";
 import { createFakePlugin, FAKE_API_KEY, type ApiMode } from "./support/gateway/fake-plugin.ts";
@@ -114,6 +115,17 @@ describe("gateway parameters and responses", () => {
       code: "invalid_params",
     });
     expect(requests).toHaveLength(0);
+  });
+
+  it("sends the colons of a query value as is: the plugin does not decode `%3A`", async () => {
+    const { requests, fetch } = recordingFetch(() => Response.json([]));
+    const client = createGatewayClient({ baseUrl, apiKey: FAKE_API_KEY, fetch });
+    await client.request(sensor.data, {
+      id: "13",
+      maxrecords: 100,
+      fromtime: "2026-12-06T00:00:00",
+    });
+    expect(new URL(requests[0]!.url).search).toBe("?maxrecords=100&fromtime=2026-12-06T00:00:00");
   });
 
   it("merges the successes of a write into one object, keyed relative to the request", async () => {

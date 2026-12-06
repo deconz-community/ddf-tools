@@ -171,15 +171,19 @@ function buildUrl(
   params: Record<string, unknown>,
 ) {
   const definitions = endpoint.params as ParamDefinitions;
-  const url = new URL(`${trimTrailingSlashes(baseUrl)}${prefix}${fillPath(endpoint, params)}`);
+  const query: string[] = [];
   for (const [name, param] of Object.entries(definitions)) {
     if (param.in !== "query") continue;
     const value = params[name];
     for (const item of Array.isArray(value) ? value : [value]) {
-      if (item !== undefined && item !== null) url.searchParams.append(name, String(item));
+      if (item === undefined || item === null) continue;
+      query.push(`${encodePathSegment(name)}=${encodePathSegment(String(item))}`);
     }
   }
-  return url.toString();
+  const search = query.length > 0 ? `?${query.join("&")}` : "";
+  return new URL(
+    `${trimTrailingSlashes(baseUrl)}${prefix}${fillPath(endpoint, params)}${search}`,
+  ).toString();
 }
 
 function buildBody(
