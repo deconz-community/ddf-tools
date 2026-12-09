@@ -1,4 +1,4 @@
-import { defineConfig } from "vite-plus";
+import { configDefaults, defineConfig } from "vite-plus";
 
 export default defineConfig({
   resolve: {
@@ -12,12 +12,16 @@ export default defineConfig({
       "@deconz-community/api-client/gateway": `${import.meta.dirname}/packages/api-client/src/gateway/index.ts`,
     },
   },
+  test: {
+    // lib/ holds git submodules from other projects; their tests are not ours to run.
+    exclude: [...configDefaults.exclude, "lib/**"],
+  },
   staged: {
     "*": "vp check --fix",
   },
   fmt: {
     ignorePatterns: [
-      "lib/deconz-rest-plugin/**",
+      "lib/**",
       "apps/toolbox/src/auto-imports.d.ts",
       "apps/toolbox/src/components.d.ts",
       // Snapshots are written by the tests, byte for byte.
