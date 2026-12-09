@@ -1,3 +1,6 @@
 [submodule "lib/deconz-rest-plugin"]
 	path = lib/deconz-rest-plugin
 	url = https://github.com/dresden-elektronik/deconz-rest-plugin.git
+[submodule "lib/deconz-2026-p4"]
+	path = lib/deconz-2026-p4
+	url = https://github.com/manup/deconz-2026-p4.git
